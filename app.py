@@ -125,6 +125,9 @@ from pdf_rad import create_pdf_rad
 st.set_page_config(page_title="HYCYS - Diagnostik", layout="wide")
 
 st.markdown("""
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
     /* HYCYS Primary Buttons ("Auswertung starten", etc.) */
     button[kind="primary"],
@@ -201,11 +204,16 @@ st.markdown("""
         min-width: 400px !important;
     }
 
-    /* HYCYS Typografie: Sora global in der App */
-    @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap');
-    html, body, [class*="css"], .stApp, .stMarkdown, .stText, .stButton button,
-    input, textarea, select, label, p, span, div, h1, h2, h3, h4, h5, h6, th, td {
+    /* HYCYS Typografie: Sora global in der App (ohne Material-Icons zu überschreiben) */
+    html, body, .stApp, [class*="css"], .stMarkdown, .stText, .stButton button,
+    input, textarea, select, label, p, h1, h2, h3, h4, h5, h6, th, td,
+    span:not([data-testid="stIconMaterial"]):not(.material-icons):not([class*="material-symbols"]):not([data-testid="stExpanderToggleIcon"]) {
         font-family: 'Sora', sans-serif !important;
+    }
+    span[data-testid="stIconMaterial"],
+    .material-icons,
+    [class*="material-symbols"] {
+        font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
     }
     </style>
     """, unsafe_allow_html=True)
