@@ -8,6 +8,7 @@ import datetime
 import pwlf
 from PIL import Image
 import os
+import io
 import plotly.graph_objects as go
 import tempfile
 from fpdf import FPDF
@@ -257,6 +258,17 @@ _PERSIST_SKIP_KEYS = {
 }
 
 
+class CachedUploadedFile(io.BytesIO):
+    """In-Memory-Wrapper für hochgeladene Dateien, damit diese beim Sportart-Wechsel (Laufen <-> Radsport) erhalten bleiben."""
+    def __init__(self, data: bytes, name: str):
+        super().__init__(data)
+        self.name = name
+        self._raw_bytes = data
+
+    def getvalue(self) -> bytes:
+        return self._raw_bytes
+
+
 def save_current_session_snapshot():
     """Speichert den aktuellen Arbeitsstand unter der URL-Session-ID (`?sid=...`), damit bei F5 nichts verloren geht."""
     sid = st.session_state.get("_hycys_sid")
@@ -269,7 +281,7 @@ def save_current_session_snapshot():
     for k, v in st.session_state.items():
         if k in _PERSIST_SKIP_KEYS or any(str(k).startswith(p) for p in _PERSIST_SKIP_PREFIXES):
             continue
-        if isinstance(v, (int, float, str, bool, list, dict, tuple, pd.DataFrame, np.ndarray, np.generic)) or v is None:
+        if isinstance(v, (int, float, str, bool, list, dict, tuple, bytes, CachedUploadedFile, pd.DataFrame, np.ndarray, np.generic)) or v is None:
             data_snap[k] = v
     store[sid] = {
         "last_active": now_ts,
@@ -2513,22 +2525,39 @@ elif sportart == "Radsport":
     coach_options = list(HYCYS_COACH_LIST)
     kategorie_options = ["Hobby", "Age-Grouper", "Amateur", "Profi"]
 
-    # 0. File Uploaders placed at the very top of the sidebar
-    uploaded_sprint = st.sidebar.file_uploader(
+    # 0. File Uploaders placed at the very top of the sidebar (mit In-Memory-Cache für Sportart-Wechsel)
+    uploaded_sprint_raw = st.sidebar.file_uploader(
         "Sprintdatei hochladen (.xlsx, .srm, .fit)", 
         type=["xlsx", "srm", "fit"], 
         key="sprint_file_key"
     )
-    uploaded_spiro = st.sidebar.file_uploader(
+    if uploaded_sprint_raw is not None:
+        st.session_state["cached_rad_sprint_file"] = CachedUploadedFile(uploaded_sprint_raw.getvalue(), uploaded_sprint_raw.name)
+    uploaded_sprint = uploaded_sprint_raw or st.session_state.get("cached_rad_sprint_file")
+    if uploaded_sprint_raw is None and uploaded_sprint is not None:
+        st.sidebar.caption(f"✅ Sprintdatei aktiv: `{uploaded_sprint.name}`")
+
+    uploaded_spiro_raw = st.sidebar.file_uploader(
         "Spirodatei VO2max Rampe (10s) hochladen (.xlsx, .csv)", 
         type=["xlsx", "csv"], 
         key="spiro_rampe_key"
     )
-    uploaded_fit = st.sidebar.file_uploader(
+    if uploaded_spiro_raw is not None:
+        st.session_state["cached_rad_spiro_file"] = CachedUploadedFile(uploaded_spiro_raw.getvalue(), uploaded_spiro_raw.name)
+    uploaded_spiro = uploaded_spiro_raw or st.session_state.get("cached_rad_spiro_file")
+    if uploaded_spiro_raw is None and uploaded_spiro is not None:
+        st.sidebar.caption(f"✅ Spirodatei aktiv: `{uploaded_spiro.name}`")
+
+    uploaded_fit_raw = st.sidebar.file_uploader(
         "VO2max Rampe (.fit) hochladen", 
         type=["fit"], 
         key="fit_rampe_key"
     )
+    if uploaded_fit_raw is not None:
+        st.session_state["cached_rad_fit_file"] = CachedUploadedFile(uploaded_fit_raw.getvalue(), uploaded_fit_raw.name)
+    uploaded_fit = uploaded_fit_raw or st.session_state.get("cached_rad_fit_file")
+    if uploaded_fit_raw is None and uploaded_fit is not None:
+        st.sidebar.caption(f"✅ .fit-Datei aktiv: `{uploaded_fit.name}`")
 
     st.sidebar.caption(
         "Original SRM-Ergometer Datei (.srm), Garmin/SRM Export (.fit) oder Sprint-Excel-Datei (.xlsx) hochladen. "
@@ -2813,10 +2842,11 @@ elif sportart == "Radsport":
             st.session_state.gender = gender
 
             diag_type_options = ["Cycling WHITE", "Cycling BLUE", "Cycling GOLD"]
-            diag_type_val = st.session_state.get("diagnostik_type", "Cycling BLUE")
+            diag_type_val = st.session_state.get("diagnostik_type_rad", "Cycling BLUE")
             if diag_type_val not in diag_type_options:
                 diag_type_val = "Cycling BLUE"
             diagnostik_type = st.selectbox("Diagnostik Typ", options=diag_type_options, index=diag_type_options.index(diag_type_val))
+            st.session_state.diagnostik_type_rad = diagnostik_type
             st.session_state.diagnostik_type = diagnostik_type
 
         # 2. Körperfettwerte Expander (eigenes Feld unter Basisdaten und oberhalb von Sprinttest Laktatwerte)
@@ -2885,11 +2915,14 @@ elif sportart == "Radsport":
                 t_alak_manual_input = st.number_input("Manuelle t_alak [s]", value=float(st.session_state.t_alak_manual), step=0.1, format="%.1f")
                 st.session_state.t_alak_manual = round(t_alak_manual_input, 1)
                     
+            if "sprint_source_key" not in st.session_state and "saved_rad_sprint_source" in st.session_state:
+                st.session_state["sprint_source_key"] = st.session_state["saved_rad_sprint_source"]
             sprint_source = st.selectbox(
                 "Aktive Quelle für Sprinttest",
                 ["Automatisch aus Excel-Rohdaten", "Manuelle Anpassung"],
                 key="sprint_source_key"
             )
+            st.session_state["saved_rad_sprint_source"] = sprint_source
 
         # 3. Rampentest Expander (Default collapsed)
         with st.expander("Rampentest", expanded=False):
@@ -2930,11 +2963,14 @@ elif sportart == "Radsport":
             vo2_override_input = st.number_input("Manuelle VO2max [ml/min]", value=int(round(float(st.session_state.vo2_override))), step=50, format="%d")
             st.session_state.vo2_override = float(vo2_override_input)
             
+            if "vo2_source_rad_key" not in st.session_state and "saved_rad_vo2_source" in st.session_state:
+                st.session_state["vo2_source_rad_key"] = st.session_state["saved_rad_vo2_source"]
             vo2_source = st.selectbox(
                 "Aktive Quelle für Simulation",
                 ["Gemessene Spirodatei", "Berechnet aus 30s PPO (männlich)", "Berechnet aus 30s PPO (weiblich)", "Manuelle Eingabe"],
                 key="vo2_source_rad_key"
             )
+            st.session_state["saved_rad_vo2_source"] = vo2_source
             if vo2_source == "Manuelle Eingabe":
                 vo2_override = float(st.session_state.vo2_override)
             else:
@@ -3452,47 +3488,37 @@ elif sportart == "Radsport":
                     st.info("ℹ️ Keine Sprint-Rohdaten hochgeladen. Es wird die standardmäßig konfigurierte Belastungsdauer verwendet.")
 
             with col_sprint_2:
-                st.markdown(f"""
-                <div style="border: 1px solid #e6e6e6; border-radius: 8px; padding: 15px; background-color: #f9f9f9; color: #222;">
-                    <h4 style="margin-top:0; color: #111;">Dauer der Phasen</h4>
-                    <table style="width:100%; border-collapse: collapse;">
-                        <tr style="border-bottom: 1px solid #e6e6e6;">
-                            <td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td>
-                            <td style="text-align:right;">{t_bel:.1f} s</td>
-                        </tr>
-                        {(f'<tr style="border-bottom: 1px solid #e6e6e6; color:#777; font-size:0.85em;"><td style="padding: 4px 0;" colspan="2">Leistungsplateau am Ende (&gt; {SPRINT_PLATEAU_MIN_POINTS} gleiche Werte) ab {t_bel:.1f} s nicht gewertet (Aufzeichnung bis {float(max(st.session_state.sprint_times)):.1f} s)</td></tr>') if (st.session_state.get("sprint_times") and float(max(st.session_state.sprint_times)) > t_bel + 0.05) else ''}
-                        <tr style="border-bottom: 1px solid #e6e6e6;">
-                            <td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td>
-                            <td style="text-align:right;">{t_alak:.1f} s</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid #e6e6e6; color: #cdb663;">
-                            <td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td>
-                            <td style="text-align:right;"><b>{t_glyc:.1f} s</b></td>
-                        </tr>
-                    </table>
-                    <h4 style="margin-top: 15px; color: #111;">Laktat-Differenz</h4>
-                    <table style="width:100%; border-collapse: collapse;">
-                        <tr style="border-bottom: 1px solid #e6e6e6;">
-                            <td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td>
-                            <td style="text-align:right;">{avg_rest_lac:.2f} mmol/L</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid #e6e6e6;">
-                            <td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td>
-                            <td style="text-align:right;">{max_post_lac:.2f} mmol/L</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid #e6e6e6; color: #00a1e0;">
-                            <td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td>
-                            <td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/L</b></td>
-                        </tr>
-                    </table>
-                    <h4 style="margin-top:15px; margin-bottom:5px; color: #111;">VLamax Berechnung</h4>
-                    <div style="font-family: monospace; font-size:13px; background-color:#ffffff; padding:10px; border-radius:4px; border: 1px solid #e6e6e6; text-align:center; color: #111;">
-                        VLamax = &Delta;La / t_glyc <br>
-                        VLamax = {max_post_lac - avg_rest_lac:.2f} / {t_glyc:.1f} <br>
-                        <b>VLamax = {vlamax:.3f} mmol/l/s</b>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
+                _plateau_row_html = (
+                    f'<tr style="border-bottom: 1px solid #e6e6e6; color:#777; font-size:0.85em;">'
+                    f'<td style="padding: 4px 0;" colspan="2">Leistungsplateau am Ende (&gt; {SPRINT_PLATEAU_MIN_POINTS} gleiche Werte) '
+                    f'ab {t_bel:.1f} s nicht gewertet (Aufzeichnung bis {float(max(st.session_state.sprint_times)):.1f} s)</td></tr>'
+                    if (st.session_state.get("sprint_times") and float(max(st.session_state.sprint_times)) > t_bel + 0.05)
+                    else ""
+                )
+                _sprint_box_html = (
+                    '<div style="border: 1px solid #e6e6e6; border-radius: 8px; padding: 15px; background-color: #f9f9f9; color: #222;">'
+                    '<h4 style="margin-top:0; color: #111;">Dauer der Phasen</h4>'
+                    '<table style="width:100%; border-collapse: collapse;">'
+                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{t_bel:.1f} s</td></tr>'
+                    f'{_plateau_row_html}'
+                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{t_alak:.1f} s</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #e6e6e6; color: #cdb663;"><td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{t_glyc:.1f} s</b></td></tr>'
+                    '</table>'
+                    '<h4 style="margin-top: 15px; color: #111;">Laktat-Differenz</h4>'
+                    '<table style="width:100%; border-collapse: collapse;">'
+                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{avg_rest_lac:.2f} mmol/L</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{max_post_lac:.2f} mmol/L</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #e6e6e6; color: #00a1e0;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/L</b></td></tr>'
+                    '</table>'
+                    '<h4 style="margin-top:15px; margin-bottom:5px; color: #111;">VLamax Berechnung</h4>'
+                    '<div style="font-family: monospace; font-size:13px; background-color:#ffffff; padding:10px; border-radius:4px; border: 1px solid #e6e6e6; text-align:center; color: #111;">'
+                    'VLamax = &Delta;La / t_glyc <br>'
+                    f'VLamax = {max_post_lac - avg_rest_lac:.2f} / {t_glyc:.1f} <br>'
+                    f'<b>VLamax = {vlamax:.3f} mmol/l/s</b>'
+                    '</div>'
+                    '</div>'
+                )
+                st.markdown(_sprint_box_html, unsafe_allow_html=True)
 
         # Im Präsentations-Modus steht das interaktive Coaching-Potenzial direkt unter den Kennzahlen im Mittelpunkt
         if is_rad_pres:
@@ -4051,7 +4077,7 @@ elif sportart == "Radsport":
                         athlete_name=athlete_name,
                         birthdate=birthdate,
                         test_date=test_date,
-                        test_type=st.session_state.get("diagnostik_type", "Cycling BLUE"),
+                        test_type=st.session_state.get("diagnostik_type_rad", "Cycling BLUE"),
                         weight=weight,
                         body_fat_pct=body_fat_pct,
                         rel_vo2max=rel_vo2max,
@@ -4112,7 +4138,7 @@ elif sportart == "Radsport":
                         athlete_name=athlete_name,
                         birthdate=birthdate,
                         test_date=test_date,
-                        diagnostik_type=st.session_state.get("diagnostik_type", "Cycling BLUE"),
+                        diagnostik_type=st.session_state.get("diagnostik_type_rad", "Cycling BLUE"),
                         coach=coach,
                         kategorie=kategorie,
                         height=height,
@@ -4137,7 +4163,7 @@ elif sportart == "Radsport":
 
                 render_gdrive_upload_section(
                     pdf_bytes=pdf_bytes,
-                    diagnostik_type=st.session_state.get("diagnostik_type", "Cycling BLUE"),
+                    diagnostik_type=st.session_state.get("diagnostik_type_rad", "Cycling BLUE"),
                     athlete_name=athlete_name,
                     test_date=test_date,
                     gender_str=st.session_state.get("gender", "männlich"),
@@ -4211,13 +4237,26 @@ test_types = [
     "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)"
 ]
 
-# 1. Upload (Spiro file)
-uploaded_file = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx oder .csv)", type=["xlsx", "csv"], key="uploaded_file_key")
+# 1. Upload (Spiro file mit In-Memory-Cache für Sportart-Wechsel)
+uploaded_file_raw = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx oder .csv)", type=["xlsx", "csv"], key="uploaded_file_key")
+if uploaded_file_raw is not None:
+    st.session_state["cached_lauf_spiro_file"] = CachedUploadedFile(uploaded_file_raw.getvalue(), uploaded_file_raw.name)
+uploaded_file = uploaded_file_raw or st.session_state.get("cached_lauf_spiro_file")
+if uploaded_file_raw is None and uploaded_file is not None:
+    st.sidebar.caption(f"✅ Spirodatei aktiv: `{uploaded_file.name}`")
 
+if "separate_ramp_checkbox" not in st.session_state and "saved_separate_ramp_lauf" in st.session_state:
+    st.session_state["separate_ramp_checkbox"] = st.session_state["saved_separate_ramp_lauf"]
 separate_ramp = st.sidebar.checkbox("Stufe und Rampe getrennt", key="separate_ramp_checkbox")
+st.session_state["saved_separate_ramp_lauf"] = separate_ramp
 uploaded_ramp = None
 if separate_ramp:
-    uploaded_ramp = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx oder .csv)", type=["xlsx", "csv"], key="uploaded_ramp_key")
+    uploaded_ramp_raw = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx oder .csv)", type=["xlsx", "csv"], key="uploaded_ramp_key")
+    if uploaded_ramp_raw is not None:
+        st.session_state["cached_lauf_ramp_file"] = CachedUploadedFile(uploaded_ramp_raw.getvalue(), uploaded_ramp_raw.name)
+    uploaded_ramp = uploaded_ramp_raw or st.session_state.get("cached_lauf_ramp_file")
+    if uploaded_ramp_raw is None and uploaded_ramp is not None:
+        st.sidebar.caption(f"✅ Rampendatei aktiv: `{uploaded_ramp.name}`")
 
 # 2. Testprotokoll (eingeklappt)
 if "selected_threshold_model" not in st.session_state:
@@ -4329,12 +4368,15 @@ def _on_test_type_change():
             del st.session_state[key]
 
 with st.sidebar.expander("Testprotokoll", expanded=False):
+    if "test_type_lauft_widget" not in st.session_state:
+        st.session_state.test_type_lauft_widget = st.session_state.get("last_test_type", test_types[0])
     test_type = st.selectbox(
         "Testprotokoll",
         options=test_types,
         key="test_type_lauft_widget",
         on_change=_on_test_type_change,
     )
+    st.session_state.last_test_type = test_type
 
     st.session_state.selected_threshold_model_widget = st.session_state.selected_threshold_model
     selected_model_name = st.selectbox(
@@ -4369,63 +4411,69 @@ with st.sidebar.expander("Testprotokoll", expanded=False):
         ausbelastung = st.checkbox("Test bis zur Ausbelastung", value=True, key="ausbelastung_lauft_widget")
 
 
+def _extract_spiro_base_data(df_excel):
+    """Extrahiert Stammdaten (Name, Größe, Gewicht, Geburtsdatum, Testdatum, Geschlecht) aus einer Spiro-Datei."""
+    name_val = None
+    if df_excel.shape[0] > 2 and df_excel.shape[1] > 1:
+        name_val = f"{df_excel.iloc[2, 1]} {df_excel.iloc[1, 1]}"
+
+    h_val = None
+    try:
+        if df_excel.shape[0] > 5 and df_excel.shape[1] > 1:
+            h_val = int(float(df_excel.iloc[5, 1]))
+    except Exception:
+        pass
+
+    w_val = None
+    try:
+        if df_excel.shape[0] > 6 and df_excel.shape[1] > 1:
+            w_val = round(float(df_excel.iloc[6, 1]), 1)
+    except Exception:
+        pass
+
+    b_val = None
+    if df_excel.shape[0] > 7 and df_excel.shape[1] > 1:
+        raw_date = df_excel.iloc[7, 1]
+        if pd.notna(raw_date):
+            try:
+                date_str = str(int(float(raw_date))).zfill(8)
+                b_val = f"{date_str[:2]}.{date_str[2:4]}.{date_str[4:]}"
+            except Exception:
+                pass
+
+    t_val = None
+    if df_excel.shape[0] > 0 and df_excel.shape[1] > 4:
+        raw_test_date = df_excel.iloc[0, 4]
+        if pd.notna(raw_test_date):
+            try:
+                t_date_str = str(int(float(raw_test_date))).zfill(8)
+                t_val = f"{t_date_str[:2]}.{t_date_str[2:4]}.{t_date_str[4:]}"
+            except Exception:
+                t_val = str(raw_test_date)
+
+    g_val = None
+    if df_excel.shape[0] > 3 and df_excel.shape[1] > 1:
+        raw_gender = df_excel.iloc[3, 1]
+        if pd.notna(raw_gender):
+            raw_gender_str = str(raw_gender).strip().lower()
+            if "w" in raw_gender_str or "fem" in raw_gender_str or "weib" in raw_gender_str:
+                g_val = "weiblich"
+            else:
+                g_val = "männlich"
+
+    return name_val, h_val, w_val, b_val, t_val, g_val
+
+
 if uploaded_file is not None and uploaded_file.name != st.session_state.last_uploaded_file:
     st.session_state.last_uploaded_file = uploaded_file.name
     try:
+        uploaded_file.seek(0)
         df_excel = pd.read_csv(uploaded_file, header=None, low_memory=False) if uploaded_file.name.endswith('.csv') else pd.read_excel(uploaded_file, header=None)
-        
-        # Name
-        name_val = None
-        if df_excel.shape[0] > 2 and df_excel.shape[1] > 1:
-            name_val = f"{df_excel.iloc[2, 1]} {df_excel.iloc[1, 1]}"
-        
-        # Height
-        h_val = None
-        try:
-            if df_excel.shape[0] > 5 and df_excel.shape[1] > 1:
-                h_val = int(float(df_excel.iloc[5, 1]))
-        except:
-            pass
-            
-        # Weight
-        w_val = None
-        try:
-            if df_excel.shape[0] > 6 and df_excel.shape[1] > 1:
-                w_val = round(float(df_excel.iloc[6, 1]), 1)
-        except:
-            pass
-            
-        # Birthdate
-        b_val = None
-        if df_excel.shape[0] > 7 and df_excel.shape[1] > 1:
-            raw_date = df_excel.iloc[7, 1] 
-            if pd.notna(raw_date):
-                date_str = str(int(float(raw_date))).zfill(8)
-                b_val = f"{date_str[:2]}.{date_str[2:4]}.{date_str[4:]}"
-            
-        # Testdatum
-        t_val = None
-        if df_excel.shape[0] > 0 and df_excel.shape[1] > 4:
-            raw_test_date = df_excel.iloc[0, 4]
-            if pd.notna(raw_test_date):
-                try:
-                    t_date_str = str(int(float(raw_test_date))).zfill(8)
-                    t_val = f"{t_date_str[:2]}.{t_date_str[2:4]}.{t_date_str[4:]}"
-                except:
-                    t_val = str(raw_test_date)
+        uploaded_file.seek(0)
 
-        # Geschlecht
-        g_val = None
-        if df_excel.shape[0] > 3 and df_excel.shape[1] > 1:
-            raw_gender = df_excel.iloc[3, 1]
-            if pd.notna(raw_gender):
-                raw_gender_str = str(raw_gender).strip().lower()
-                if "w" in raw_gender_str or "fem" in raw_gender_str or "weib" in raw_gender_str:
-                    g_val = "weiblich"
-                else:
-                    g_val = "männlich"
-                    
-        update_base_data(name_val, h_val, w_val, b_val, t_val, g_val)
+        # Wenn Stufe und Rampe getrennt sind und bereits eine Rampendatei vorliegt, haben deren Basisdaten Vorrang
+        if not (separate_ramp and uploaded_ramp is not None):
+            update_base_data(*_extract_spiro_base_data(df_excel))
         
         # Parse and save spiro data to session state to prevent slow Excel reloading
         try:
@@ -4475,6 +4523,18 @@ if uploaded_file is not None and uploaded_file.name != st.session_state.last_upl
         st.rerun()
     except Exception as e:
         st.sidebar.error(f"Fehler beim Extrahieren der Stammdaten: {e}")
+
+# Wenn Stufe und Rampe getrennt sind, Basisdaten (Name, Gewicht, Größe, usw.) aus der Rampenspirodatei übernehmen
+if separate_ramp and uploaded_ramp is not None and uploaded_ramp.name != st.session_state.get("last_uploaded_ramp_lauf"):
+    st.session_state["last_uploaded_ramp_lauf"] = uploaded_ramp.name
+    try:
+        uploaded_ramp.seek(0)
+        _df_ramp_meta = pd.read_csv(uploaded_ramp, header=None, low_memory=False) if uploaded_ramp.name.endswith('.csv') else pd.read_excel(uploaded_ramp, header=None)
+        uploaded_ramp.seek(0)
+        update_base_data(*_extract_spiro_base_data(_df_ramp_meta))
+        st.rerun()
+    except Exception as e_ramp_meta:
+        st.sidebar.error(f"Fehler beim Extrahieren der Stammdaten aus der Rampendatei: {e_ramp_meta}")
 
 # Kategorie, Coach, and Basisdaten reorganized
 # Pre-calculate body fat percentage if skinfolds table has entries (Laufen)
@@ -4527,10 +4587,11 @@ with st.sidebar.expander("Basisdaten", expanded=False):
     st.session_state.coach = coach
 
     diag_type_options = ["Running WHITE", "Running BLUE", "Running GOLD"]
-    diag_type_val = st.session_state.get("diagnostik_type", "Running BLUE")
+    diag_type_val = st.session_state.get("diagnostik_type_lauf", "Running BLUE")
     if diag_type_val not in diag_type_options:
         diag_type_val = "Running BLUE"
     diagnostik_type = st.selectbox("Diagnostik Typ", options=diag_type_options, index=diag_type_options.index(diag_type_val), key="diagnostik_type_lauft_widget")
+    st.session_state.diagnostik_type_lauf = diagnostik_type
     st.session_state.diagnostik_type = diagnostik_type
 
 # 3b. Körperfettwerte (eigenes Feld unter Basisdaten und oberhalb von Stufentest Laktat)
@@ -4543,8 +4604,10 @@ with st.sidebar.expander("Körperfettwerte", expanded=False):
         st.session_state.df_sf,
         hide_index=True,
         width='stretch',
-        key="edited_sf_key"
+        key="edited_sf_key",
+        on_change=update_sf_lauf,
     )
+    st.session_state.df_sf = edited_sf.copy()
 
 # 4. Stufentest Laktat (collapsed expander)
 sync_lauftest_input_df()
@@ -4563,21 +4626,36 @@ with st.sidebar.expander("Stufentest Laktat", expanded=False):
             "Laktat": st.column_config.NumberColumn("Laktat", min_value=0.0, max_value=25.0, step=0.01, format="%.2f", width="small"),
             "HF": st.column_config.NumberColumn("HF", min_value=30, max_value=240, step=1, format="%d", width="small")
         },
-        key="lauftest_lac_editor_key"
+        key="lauftest_lac_editor_key",
+        on_change=update_lauftest_lac,
     )
+    st.session_state.df_lauftest_input = edited_df.copy()
 
 # 5. Spiro-Fenster Feineinstellung (collapsed expander, outside any form so it reruns immediately)
 with st.sidebar.expander("Spiro-Fenster Feineinstellung", expanded=False):
-    vo2max_override = st.number_input(
-        "VO2max überschreiben (ml/min)", 
-        value=0, 
-        step=50, 
-        help="Ermöglicht das manuelle Überschreiben des berechneten VO2max-Wertes (z.B. 3652 für Barbara Bauer)"
+    if "vo2max_override_lauft_widget" not in st.session_state:
+        st.session_state["vo2max_override_lauft_widget"] = str(st.session_state.get("saved_vo2max_override_lauf_str", ""))
+    _vo2_ov_str = st.text_input(
+        "VO2max überschreiben (ml/min)",
+        placeholder="leer = automatisch aus Spirodatei",
+        key="vo2max_override_lauft_widget",
+        help="Optional: Manuellen VO2max-Wert in ml/min eingeben (z. B. 3652). Feld einfach leeren, um wieder den Wert aus der Spirodatei zu verwenden."
     )
+    st.session_state["saved_vo2max_override_lauf_str"] = _vo2_ov_str
+    try:
+        _vo2_ov_clean = str(_vo2_ov_str).strip().replace(",", ".")
+        vo2max_override = float(_vo2_ov_clean) if _vo2_ov_clean else 0.0
+    except ValueError:
+        vo2max_override = 0.0
+        if str(_vo2_ov_str).strip():
+            st.warning("Bitte eine gültige Zahl für VO2max eingeben (oder Feld leer lassen).")
     
     if uploaded_file is not None:
         st.caption("Endzeitpunkt (in Sekunden) eingeben:")
+        if "unregel_stufen_widget" not in st.session_state and "saved_unregel_lauf" in st.session_state:
+            st.session_state["unregel_stufen_widget"] = st.session_state["saved_unregel_lauf"]
         unregel = st.checkbox("Es gab während des Tests Unregelmäßigkeiten in der Stufendauer", value=False, key="unregel_stufen_widget")
+        st.session_state["saved_unregel_lauf"] = bool(unregel)
         
         anz = int(st.session_state.anzahl)
         stage_sec = int(st.session_state.stufendauer * 60)
@@ -6201,10 +6279,10 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
              format_hr(hr_96), format_hr(hr_105), format_hr((hr_96 + hr_105) / 2.0)),
             ("extensives Tempotraining (TText)",
              format_pace_sec(sec_105), format_pace_sec(sec_123), format_pace_sec((sec_105 + sec_123) / 2.0),
-             format_hr(hr_105), format_hr(hr_120), format_hr((hr_105 + hr_120) / 2.0)),
+             format_hr(hr_105), "max." if len(valid_sp_hr) > 0 else "-", ""),
             ("intensives Tempotraining (TTint)",
              format_pace_sec(sec_123), "max", format_pace_sec(sec_125),
-             format_hr(hr_110), "max" if len(valid_sp_hr) > 0 else "-", format_hr((hr_110 + hr_123) / 2.0)),
+             format_hr(hr_110), "max." if len(valid_sp_hr) > 0 else "-", ""),
         ]
     else:
         zones_data = [
@@ -8272,7 +8350,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     if not is_lauf_pres and fig_laktat is not None:
         st.markdown("---")
         pdf_bytes = create_pdf(
-            athlete_name, birthdate, test_date, st.session_state.get("diagnostik_type", "Running BLUE"), weight, body_fat_pct, rel_vo2max, df_res, fig_laktat,
+            athlete_name, birthdate, test_date, st.session_state.get("diagnostik_type_lauf", "Running BLUE"), weight, body_fat_pct, rel_vo2max, df_res, fig_laktat,
             coach, sportart, kategorie, height, speed, lactate, hr, vo2_steady_values, vo2_steady_abs, vco2_steady_abs, _has_spiro_loaded,
             v_ltp1=v_ltp1_val, hf_ltp1=hf_ltp1_val
         )
@@ -8284,7 +8362,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 birthdate=birthdate,
                 test_date=test_date,
                 gender_str=st.session_state.get("gender", "männlich"),
-                diagnostik_type=st.session_state.get("diagnostik_type", "Running BLUE"),
+                diagnostik_type=st.session_state.get("diagnostik_type_lauf", "Running BLUE"),
                 coach=coach,
                 sportart=sportart,
                 kategorie=kategorie,
@@ -8308,7 +8386,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
         render_gdrive_upload_section(
             pdf_bytes=pdf_bytes,
-            diagnostik_type=st.session_state.get("diagnostik_type", "Running BLUE"),
+            diagnostik_type=st.session_state.get("diagnostik_type_lauf", "Running BLUE"),
             athlete_name=athlete_name,
             test_date=test_date,
             gender_str=st.session_state.get("gender", "männlich"),

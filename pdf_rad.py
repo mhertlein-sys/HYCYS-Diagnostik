@@ -809,13 +809,12 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         Patch(facecolor='#ffffff', edgecolor='#cccccc', alpha=1.0,  label='Zu verbessern'),
         Patch(facecolor='#595a59', alpha=1.0,  label='Schwach'),
         Line2D([0], [0], color='#000000', lw=2.5, label='Daten Sportler'),
-        Line2D([0], [0], color='#595a59', lw=1.8, ls='--', label='Coaching Potential'),
     ]
     legend = ax.legend(
         handles=legend_handles,
         loc='lower center',
         bbox_to_anchor=(0.5, -0.06),
-        ncol=6,
+        ncol=5,
         fontsize=6.4,
         frameon=False,
         handlelength=1.1,
@@ -862,32 +861,24 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     def hr_at_p(p):
         return int(round(min(hfmax_val, max(40, p * slope_val + intercept_val))))
 
-    # Zone boundaries (1:1 wie im Original HYCYS Report_Cycling Excel: ungerundete Prozentwerte von ANS bzw. MAP)
+    # Zone boundaries & Zielwerte (jeweils exakt die Mitte des jeweiligen Bereichs)
     kb_max_val = int(round(ans_power * 0.50))
-    kb_zl_val  = int(round((ans_power * 0.50 * 0.90) / 10.0) * 10)
+    kb_zl_val  = int(round(kb_max_val / 2.0))
     g1_min_val = kb_max_val
     g1_max_val = int(round(ans_power * 0.75))
-    try:
-        g1_sub = df_sim[df_sim['ee_kh_g'] <= 1.0 * weight]
-        if not g1_sub.empty:
-            g1_zl_val = int(round(float(g1_sub['power'].max()) / 10.0) * 10)
-        else:
-            g1_i = (df_sim['ee_kh_g'] - 1.0 * weight).abs().idxmin()
-            g1_zl_val = int(round(float(df_sim.loc[g1_i, 'power']) / 10.0) * 10)
-    except Exception:
-        g1_zl_val = int(round((ans_power * 0.72) / 10.0) * 10)
+    g1_zl_val  = int(round((g1_min_val + g1_max_val) / 2.0))
     g2_min_val = g1_max_val
     g2_max_val = int(round(ans_power * 0.90))
-    g2_zl_val  = int(round((ans_power * 0.86) / 10.0) * 10)
+    g2_zl_val  = int(round((g2_min_val + g2_max_val) / 2.0))
     eb_min_val = g2_max_val
     eb_max_val = int(round(ans_power * 1.05))
-    eb_zl_val  = int(round(ans_power / 10.0) * 10)
+    eb_zl_val  = int(round((eb_min_val + eb_max_val) / 2.0))
     sb_min_val = eb_max_val
     sb_max_val = int(round(map_val * 1.10))
-    sb_zl_val  = int(round((map_val * 1.075) / 10.0) * 10)
+    sb_zl_val  = int(round((sb_min_val + sb_max_val) / 2.0))
     k3_min_val = int(round(ans_power * 0.84))
     k3_max_val = int(round(ans_power * 0.98))
-    k3_zl_val  = int(round((ans_power * 0.92) / 10.0) * 10)
+    k3_zl_val  = int(round((k3_min_val + k3_max_val) / 2.0))
 
     # Calculate heart rates at boundaries and target power (1:1 wie LOOKUP in Calculation!$E$9:$AQ$609)
     hr_kb_max = hr_at_p(ans_power * 0.50)
