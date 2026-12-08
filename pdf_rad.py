@@ -5,11 +5,20 @@ Pixel-accurate recreation of the HYCYS Cycling BLUE Report
 import os
 import tempfile
 import numpy as np
+import os
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import matplotlib.font_manager as _fm
+
+_fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+for _ttf_name in ("Sora-Regular.ttf", "Sora-Bold.ttf"):
+    _ttf_path = os.path.join(_fonts_dir, _ttf_name)
+    if os.path.exists(_ttf_path):
+        _fm.fontManager.addfont(_ttf_path)
+
 plt.rcParams["font.family"] = "sans-serif"
-plt.rcParams["font.sans-serif"] = ["Arial", "Liberation Sans", "DejaVu Sans", "Helvetica", "sans-serif"]
+plt.rcParams["font.sans-serif"] = ["Sora", "Arial", "Liberation Sans", "DejaVu Sans", "Helvetica", "sans-serif"]
 plt.rcParams["axes.unicode_minus"] = False
 import matplotlib.ticker as mticker
 from matplotlib.patches import Patch
@@ -31,24 +40,39 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     pdf = FPDF(unit='pt')
     pdf.set_auto_page_break(auto=False)
 
-    # Brand colors
-    c_teal      = (44, 183, 185)    # #2cb7b9
-    c_gold      = (205, 182, 99)    # #cdb663
-    c_dark_grey = (89, 90, 89)      # #595a59
+    _sora_reg = os.path.join(_fonts_dir, "Sora-Regular.ttf")
+    _sora_bold = os.path.join(_fonts_dir, "Sora-Bold.ttf")
+    if os.path.exists(_sora_reg) and os.path.exists(_sora_bold):
+        pdf.add_font('Sora', '', _sora_reg, uni=True)
+        pdf.add_font('Sora', 'B', _sora_bold, uni=True)
+        pdf_font = 'Sora'
+    else:
+        pdf_font = 'Arial'
+
+    # Official HYCYS brand colors
+    c_teal      = (44, 183, 193)    # #2CB7C1 Pacific Blue
+    c_gold      = (205, 182, 99)    # #CDB663 Gold
+    c_dark_grey = (99, 99, 98)      # #636362 Solid Grey
     c_black     = (0, 0, 0)
     c_white     = (255, 255, 255)
 
-    def draw_text(x, y, text, size=8.2, font_style='', color=c_black, font_name='Arial'):
+    def draw_text(x, y, text, size=8.2, font_style='', color=c_black, font_name=None):
         """Draw text at (x, y) where y is top of the text cell."""
-        pdf.set_font(font_name, font_style, size)
+        fname = font_name or pdf_font
+        pdf.set_font(fname, font_style, size)
         pdf.set_text_color(*color)
-        safe = str(text).encode('latin-1', 'replace').decode('latin-1')
-        pdf.text(x, y + size * 0.85, safe)
+        txt = str(text)
+        if fname == 'Arial':
+            txt = txt.encode('latin-1', 'replace').decode('latin-1')
+        pdf.text(x, y + size * 0.85, txt)
 
     def draw_text_centered(cx, y, text, size=8.2, font_style='', color=c_black):
         """Draw text centered at x=cx."""
-        pdf.set_font('Arial', font_style, size)
-        w = pdf.get_string_width(str(text).encode('latin-1', 'replace').decode('latin-1'))
+        pdf.set_font(pdf_font, font_style, size)
+        txt = str(text)
+        if pdf_font == 'Arial':
+            txt = txt.encode('latin-1', 'replace').decode('latin-1')
+        w = pdf.get_string_width(txt)
         draw_text(cx - w / 2.0, y, text, size=size, font_style=font_style, color=color)
 
     def draw_rect(x, y, w, h, fill_color=None, stroke_color=None, lw=0.5):
@@ -182,7 +206,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     wedges, texts, autotexts = ax.pie(
         [pct_fett, pct_frei],
         explode=(0.12, 0),
-        colors=['#2cb7b9', '#cdb663'],
+        colors=['#2CB7C1', '#CDB663'],
         autopct=lambda p: f"{p:.1f} %".replace('.', ','),
         startangle=90,
         counterclock=False,
@@ -203,11 +227,11 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     ax.axis('equal')
     # Manual legend matching reference
-    handles = [Patch(color='#2cb7b9', label='Fett'), Patch(color='#cdb663', label='Fettfrei')]
+    handles = [Patch(color='#2CB7C1', label='Fett'), Patch(color='#CDB663', label='Fettfrei')]
     legend = ax.legend(handles=handles, loc='center left', bbox_to_anchor=(1.05, 0.5), fontsize=8, frameon=False)
     for text in legend.get_texts():
         text.set_weight('bold')
-        text.set_color('#595a59')
+        text.set_color('#636362')
     fig.patch.set_facecolor('white')
     plt.tight_layout(pad=0.3)
     with tempfile.NamedTemporaryFile(delete=False, suffix='.png') as tmp:
@@ -268,21 +292,21 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     fig, ax = plt.subplots(figsize=(7.4286, 3.65), dpi=300)
     ax.plot(df_sim['power'], df_sim['vo2ss'] * weight,
-            color='#595a59', linewidth=2.5, label=r'Sauerstoffaufnahme - $\mathbf{VO_2}$')
-    ax.set_ylabel(r'$\mathbf{VO_2}$ [ml/min]', color='#595a59', fontsize=7.5, fontweight='bold')
-    ax.tick_params(axis='y', labelcolor='#595a59', labelsize=6.5, width=1.2)
+            color='#636362', linewidth=2.5, label=r'Sauerstoffaufnahme - $\mathbf{VO_2}$')
+    ax.set_ylabel(r'$\mathbf{VO_2}$ [ml/min]', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(
         lambda v, _: f"{int(v):,}".replace(",", ".")))
     ax.set_ylim(500, 5500)
     ax.set_yticks(np.arange(500, 5501, 500))
-    ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#d8d8d8')
+    ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#F5F5F7')
     ax.set_axisbelow(True)
 
     ax2 = ax.twinx()
-    ax2.plot(df_sim['power'], df_sim['vlass'],    color='#cdb663', linewidth=2.5, label='Laktatproduktion')
-    ax2.plot(df_sim['power'], df_sim['vlaoxmax'], color='#2cb7b9', linewidth=2.5, label='Laktatabbau')
-    ax2.set_ylabel('Laktatkinetik [mmol/L/min]', color='#2cb7b9', fontsize=7.5, fontweight='bold')
-    ax2.tick_params(axis='y', labelcolor='#595a59', labelsize=6.5, width=1.2)
+    ax2.plot(df_sim['power'], df_sim['vlass'],    color='#CDB663', linewidth=2.5, label='Laktatproduktion')
+    ax2.plot(df_sim['power'], df_sim['vlaoxmax'], color='#2CB7C1', linewidth=2.5, label='Laktatabbau')
+    ax2.set_ylabel('Laktatkinetik [mmol/L/min]', color='#2CB7C1', fontsize=7.5, fontweight='bold')
+    ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, 5.0)
     ax2.set_yticks(np.arange(0, 5.1, 0.5))
     ax2.yaxis.set_major_formatter(mticker.FuncFormatter(
@@ -295,10 +319,10 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     # Color & width of spines
     for spine in ax.spines.values():
-        spine.set_color('#595a59')
+        spine.set_color('#636362')
         spine.set_linewidth(1.2)
     for spine in ax2.spines.values():
-        spine.set_color('#595a59')
+        spine.set_color('#636362')
         spine.set_linewidth(1.2)
 
     # Shade max Pyruvatdefizit zone (1:1 wie im Original-HYCYS-PDF: türkiser Balken mit Rahmen & gleich großer Schrift)
@@ -309,9 +333,9 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 [fatmax_power - _bar_hw, fatmax_power + _bar_hw],
                 0.0,
                 3.55,
-                facecolor='#2cb7b9',
+                facecolor='#2CB7C1',
                 alpha=0.62,
-                edgecolor='#595a59',
+                edgecolor='#636362',
                 linewidth=1.0,
                 zorder=4,
             )
@@ -329,10 +353,10 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_xlabel('Leistung [Watt]', color='#595a59', fontsize=7.5, fontweight='bold')
+    ax.set_xlabel('Leistung [Watt]', color='#636362', fontsize=7.5, fontweight='bold')
     ax.set_xlim(0, max_x)
     ax.set_xticks(np.arange(0, max_x + 1, 25))
-    ax.tick_params(axis='x', labelcolor='#595a59', labelsize=6.5, width=1.2)
+    ax.tick_params(axis='x', labelcolor='#636362', labelsize=6.5, width=1.2)
 
     # Direkte Kurvenbeschriftungen nah an den jeweiligen Kurven platzieren
     bbox_props = dict(boxstyle='square,pad=0.18', facecolor='white', edgecolor='none', alpha=0.92)
@@ -342,7 +366,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         _x_vo2_lbl,
         min(4900.0, _y_vo2_val + 850.0),
         r'Sauerstoffaufnahme - $\mathbf{VO_2}$',
-        color='#595a59',
+        color='#636362',
         fontsize=7.2,
         fontweight='bold',
         ha='center',
@@ -355,7 +379,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         _x_prod_lbl,
         4.25,
         'Laktatproduktion',
-        color='#cdb663',
+        color='#CDB663',
         fontsize=7.2,
         fontweight='bold',
         ha='center',
@@ -369,7 +393,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         _x_abb_lbl,
         max(0.6, _y_abb_val - 0.95),
         'Laktatabbau',
-        color='#2cb7b9',
+        color='#2CB7C1',
         fontsize=7.2,
         fontweight='bold',
         ha='center',
@@ -465,24 +489,24 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         pass
 
     fig, ax = plt.subplots(figsize=(7.45, 4.0), dpi=300)
-    ax.plot(df_sim['power'], _ee_ges_pdf,  color='#595a59', linewidth=2.5,
+    ax.plot(df_sim['power'], _ee_ges_pdf,  color='#636362', linewidth=2.5,
             label='Gesamtenergieverbrauch')
-    ax.plot(df_sim['power'], _ee_fett_pdf, color='#2cb7b9', linewidth=2.5,
+    ax.plot(df_sim['power'], _ee_fett_pdf, color='#2CB7C1', linewidth=2.5,
             label='Verbrauch von Fetten')
-    ax.set_ylabel('Energieverbrauch [kcal/h]', color='#595a59', fontsize=7.5, fontweight='bold')
-    ax.tick_params(axis='y', labelcolor='#595a59', labelsize=6.5, width=1.2)
+    ax.set_ylabel('Energieverbrauch [kcal/h]', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(
         lambda v, _: f"{int(v):,}".replace(",", ".")))
     ax.set_ylim(0, _max_y_ee)
     ax.set_yticks(np.arange(0, _max_y_ee + 1, 250))
-    ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#d8d8d8')
+    ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#F5F5F7')
     ax.set_axisbelow(True)
 
     ax2 = ax.twinx()
-    ax2.plot(df_sim['power'], _ee_kh_g_pdf, color='#cdb663', linewidth=2.5,
+    ax2.plot(df_sim['power'], _ee_kh_g_pdf, color='#CDB663', linewidth=2.5,
              label='Verbrauch von Kohlenhydraten')
-    ax2.set_ylabel('Kohlenhydrat-Verbrauch [g/h]', color='#cdb663', fontsize=7.5, fontweight='bold')
-    ax2.tick_params(axis='y', labelcolor='#595a59', labelsize=6.5, width=1.2)
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch [g/h]', color='#CDB663', fontsize=7.5, fontweight='bold')
+    ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, _max_y_kh)
     ax2.set_yticks(np.arange(0, _max_y_kh + 1, 50))
 
@@ -493,10 +517,10 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     # Color & width of spines
     for spine in ax.spines.values():
-        spine.set_color('#595a59')
+        spine.set_color('#636362')
         spine.set_linewidth(1.2)
     for spine in ax2.spines.values():
-        spine.set_color('#595a59')
+        spine.set_color('#636362')
         spine.set_linewidth(1.2)
 
     # Fatmax zone indicator (1:1 wie im Original-HYCYS-PDF: türkiser Balken mit Rahmen, Schrift oben im Balken)
@@ -508,9 +532,9 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 [fatmax_power - _bar_hw_f, fatmax_power + _bar_hw_f],
                 0.0,
                 _bar_top_f,
-                facecolor='#2cb7b9',
+                facecolor='#2CB7C1',
                 alpha=0.62,
-                edgecolor='#595a59',
+                edgecolor='#636362',
                 linewidth=1.0,
                 zorder=4,
             )
@@ -528,10 +552,10 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_xlabel('Leistung [Watt]', color='#595a59', fontsize=7.5, fontweight='bold')
+    ax.set_xlabel('Leistung [Watt]', color='#636362', fontsize=7.5, fontweight='bold')
     ax.set_xlim(0, max_x)
     ax.set_xticks(np.arange(0, max_x + 1, 25))
-    ax.tick_params(axis='x', labelcolor='#595a59', labelsize=6.5, width=1.2)
+    ax.tick_params(axis='x', labelcolor='#636362', labelsize=6.5, width=1.2)
 
     # Direkte Kurvenbeschriftungen um eine Schriftgröße größer & nah an ihren jeweiligen Kurven
     bbox_props = dict(boxstyle='square,pad=0.08', facecolor='white', edgecolor='none', alpha=0.88)
@@ -543,7 +567,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         _x_fat_lbl,
         _y_fat_val + _max_y_ee * 0.095,
         'Verbrauch von Fetten',
-        color='#2cb7b9',
+        color='#2CB7C1',
         fontsize=7.8,
         fontweight='bold',
         ha='center',
@@ -559,7 +583,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         _x_ges_lbl,
         min(_max_y_ee * 0.80, _y_ges_val + _max_y_ee * 0.165),
         'Gesamtenergie-\nverbrauch',
-        color='#595a59',
+        color='#636362',
         fontsize=7.8,
         fontweight='bold',
         ha='center',
@@ -582,7 +606,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         _x_kh_lbl,
         _max_y_kh * 0.88,
         'Verbrauch von Kohlenhydraten',
-        color='#cdb663',
+        color='#CDB663',
         fontsize=7.8,
         fontweight='bold',
         ha='center',
@@ -710,36 +734,36 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     # Background rings exakt wie im HYCYS Original-Excel (100 / 80 / 60 / 35): Sehr gut > Gut > Zu verbessern > Schwach
     x_100 = [100 * np.cos(t) for t in angles]
     y_100 = [100 * np.sin(t) for t in angles]
-    ax.fill(x_100, y_100, color='#cdb663', edgecolor='none', zorder=1)
+    ax.fill(x_100, y_100, color='#CDB663', edgecolor='none', zorder=1)
 
     x_80 = [80 * np.cos(t) for t in angles]
     y_80 = [80 * np.sin(t) for t in angles]
-    ax.fill(x_80, y_80, color='#2cb7b9', edgecolor='none', zorder=2)
+    ax.fill(x_80, y_80, color='#2CB7C1', edgecolor='none', zorder=2)
 
     x_60 = [60 * np.cos(t) for t in angles]
     y_60 = [60 * np.sin(t) for t in angles]
-    ax.fill(x_60, y_60, color='#ffffff', edgecolor='none', zorder=3)
+    ax.fill(x_60, y_60, color='#FFFFFF', edgecolor='none', zorder=3)
 
     x_35 = [35 * np.cos(t) for t in angles]
     y_35 = [35 * np.sin(t) for t in angles]
-    ax.fill(x_35, y_35, color='#595a59', edgecolor='none', zorder=4)
+    ax.fill(x_35, y_35, color='#636362', edgecolor='none', zorder=4)
 
     # Draw spokes (radial lines) and inner ring helper boundaries so they are visible inside the dark-grey center
     for r_ring_line in [35, 60, 80]:
         ax.plot(
             [r_ring_line * np.cos(t) for t in angles],
             [r_ring_line * np.sin(t) for t in angles],
-            color='#8c8d8c' if r_ring_line == 35 else '#b8b9b8',
+            color='#9E9898' if r_ring_line == 35 else '#9E9898',
             linestyle='-',
             linewidth=0.6,
             zorder=5,
         )
     for t in angles[:-1]:
-        ax.plot([0, 35 * np.cos(t)], [0, 35 * np.sin(t)], color='#9e9f9e', linestyle='-', linewidth=0.8, zorder=5)
-        ax.plot([35 * np.cos(t), 100 * np.cos(t)], [35 * np.sin(t), 100 * np.sin(t)], color='#595a59', linestyle='-', linewidth=0.8, zorder=5)
+        ax.plot([0, 35 * np.cos(t)], [0, 35 * np.sin(t)], color='#9E9898', linestyle='-', linewidth=0.8, zorder=5)
+        ax.plot([35 * np.cos(t), 100 * np.cos(t)], [35 * np.sin(t), 100 * np.sin(t)], color='#636362', linestyle='-', linewidth=0.8, zorder=5)
 
     # Draw outer octagon spine boundary
-    ax.plot(x_100, y_100, color='#595a59', linewidth=1.2, zorder=8)
+    ax.plot(x_100, y_100, color='#636362', linewidth=1.2, zorder=8)
 
     # KH-Match in der HYCYS-Spinne wird immer mit 1,0 g KH / kg Körpergewicht / h berechnet!
     try:
@@ -797,17 +821,17 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
             else:
                 y -= 1.5
                 
-        ax.text(x, y, label, fontsize=7.6, fontweight='bold', color='#595a59', ha=ha, va=va)
+        ax.text(x, y, label, fontsize=7.6, fontweight='bold', color='#636362', ha=ha, va=va)
 
     ax.axis('off')
     ax.set_xlim(-138, 138)
     ax.set_ylim(-128, 128)
 
     legend_handles = [
-        Patch(facecolor='#cdb663', alpha=1.0,  label='Sehr gut'),
-        Patch(facecolor='#2cb7b9', alpha=1.0,  label='Gut'),
-        Patch(facecolor='#ffffff', edgecolor='#cccccc', alpha=1.0,  label='Zu verbessern'),
-        Patch(facecolor='#595a59', alpha=1.0,  label='Schwach'),
+        Patch(facecolor='#CDB663', alpha=1.0,  label='Sehr gut'),
+        Patch(facecolor='#2CB7C1', alpha=1.0,  label='Gut'),
+        Patch(facecolor='#FFFFFF', edgecolor='#F5F5F7', alpha=1.0,  label='Zu verbessern'),
+        Patch(facecolor='#636362', alpha=1.0,  label='Schwach'),
         Line2D([0], [0], color='#000000', lw=2.5, label='Daten Sportler'),
     ]
     legend = ax.legend(
@@ -822,7 +846,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         columnspacing=1.0,
     )
     for text in legend.get_texts():
-        text.set_color('#1a1a1a')
+        text.set_color('#000000')
         text.set_weight('bold')
     fig.patch.set_facecolor('white')
     plt.tight_layout()
@@ -1027,7 +1051,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     # Sprint Power vs Time chart
     fig, ax = plt.subplots(figsize=(4.4444, 2.5), dpi=300)
-    ax.plot(sprint_times, sprint_powers, color='#595a59', linewidth=2.5)
+    ax.plot(sprint_times, sprint_powers, color='#636362', linewidth=2.5)
     try:
         if t_alak > 0 and t_bel > t_alak:
             ax.axvspan(0.0,    t_alak, color=(0.0, 0.631, 0.878), alpha=0.18)
@@ -1035,13 +1059,13 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_ylabel('Leistung [W]', color='#595a59', fontsize=6, fontweight='bold')
-    ax.tick_params(axis='y', labelcolor='#595a59', labelsize=6, width=1.2)
-    ax.set_xlabel('Zeit [s]', color='#595a59', fontsize=6, fontweight='bold')
-    ax.tick_params(axis='x', labelcolor='#595a59', labelsize=6, width=1.2)
-    ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#d8d8d8')
+    ax.set_ylabel('Leistung [W]', color='#636362', fontsize=6, fontweight='bold')
+    ax.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2)
+    ax.set_xlabel('Zeit [s]', color='#636362', fontsize=6, fontweight='bold')
+    ax.tick_params(axis='x', labelcolor='#636362', labelsize=6, width=1.2)
+    ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#F5F5F7')
     for spine in ax.spines.values():
-        spine.set_color('#595a59')
+        spine.set_color('#636362')
         spine.set_linewidth(1.2)
     fig.patch.set_facecolor('white')
     plt.tight_layout()

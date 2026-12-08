@@ -96,10 +96,26 @@ def detect_sprint_end(sprint_powers, sprint_times, min_points=SPRINT_PLATEAU_MIN
     return float(max(sprint_times)), None
 
 
-# Einheitliche Schriftart für alle Matplotlib-Grafiken (Windows lokal & Linux auf Streamlit Cloud)
+# Einheitliche Schriftart "Sora" für alle Matplotlib- und Plotly-Grafiken (Windows lokal & Linux auf Streamlit Cloud)
+import os as _os
+import matplotlib.font_manager as _fm
+import plotly.io as _pio
+
+_fonts_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "fonts")
+for _ttf_name in ("Sora-Regular.ttf", "Sora-Bold.ttf"):
+    _ttf_path = _os.path.join(_fonts_dir, _ttf_name)
+    if _os.path.exists(_ttf_path):
+        _fm.fontManager.addfont(_ttf_path)
+
 plt.rcParams["font.family"] = "sans-serif"
-plt.rcParams["font.sans-serif"] = ["Arial", "Liberation Sans", "DejaVu Sans", "Helvetica", "sans-serif"]
+plt.rcParams["font.sans-serif"] = ["Sora", "Arial", "Liberation Sans", "DejaVu Sans", "Helvetica", "sans-serif"]
 plt.rcParams["axes.unicode_minus"] = False
+
+_sora_tpl = _pio.templates["plotly_white"] if "plotly_white" in _pio.templates else _pio.templates[_pio.templates.default]
+_sora_tpl.layout.font.family = "Sora, sans-serif"
+_sora_tpl.layout.font.color = "#000000"
+_pio.templates["hycys_sora"] = _sora_tpl
+_pio.templates.default = "hycys_sora"
 
 # Import PDF generator from dedicated module
 from pdf_rad import create_pdf_rad
@@ -114,7 +130,7 @@ st.markdown("""
     button[kind="primary"],
     .stButton > button[kind="primary"],
     div[data-testid="stFormSubmitButton"] > button {
-        background-color: #2cb7b9 !important;
+        background-color: #2CB7C1 !important;
         color: white !important;
         border: none !important;
         width: 100% !important;
@@ -123,66 +139,73 @@ st.markdown("""
     button[kind="primary"]:hover,
     .stButton > button[kind="primary"]:hover,
     div[data-testid="stFormSubmitButton"] > button:hover {
-        background-color: #259fa0 !important;
+        background-color: #2CB7C1 !important;
         color: white !important;
     }
     [data-testid="stFileUploader"] button {
-        background-color: #2cb7b9 !important;
+        background-color: #2CB7C1 !important;
         color: white !important;
         border: none !important;
     }
     [data-testid="stFileUploader"] button:hover {
-        background-color: #259fa0 !important;
+        background-color: #2CB7C1 !important;
         color: white !important;
     }
-    /* Schieberegler (st.slider) in HYCYS Türkis (#2cb7b9) statt Standard-Rot */
+    /* Schieberegler (st.slider) in HYCYS Türkis (#2CB7C1) statt Standard-Rot */
     div[data-baseweb="slider"] div[role="slider"] {
-        background-color: #2cb7b9 !important;
-        border-color: #2cb7b9 !important;
-        box-shadow: 0 0 0 0.2rem rgba(44, 183, 185, 0.25) !important;
+        background-color: #2CB7C1 !important;
+        border-color: #2CB7C1 !important;
+        box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
     }
     div[data-baseweb="slider"] div[data-testid="stThumbValue"],
     div[data-baseweb="slider"] div[role="slider"] > div {
-        color: #2cb7b9 !important;
+        color: #2CB7C1 !important;
         font-weight: 700 !important;
     }
     div[data-baseweb="slider"] > div > div > div:first-child,
     div[data-baseweb="slider"] [data-testid="stSliderTickBar"] + div,
     div[data-baseweb="slider"] div[style*="background-color: rgb(255, 75, 75)"] {
-        background: #2cb7b9 !important;
-        background-color: #2cb7b9 !important;
+        background: #2CB7C1 !important;
+        background-color: #2CB7C1 !important;
     }
     /* Alle Metrik-Deltas (Potenzial-Änderungen) in HYCYS Türkis statt Rot/Grün */
     [data-testid="stMetricDelta"] svg {
-        fill: #2cb7b9 !important;
+        fill: #2CB7C1 !important;
     }
     [data-testid="stMetricDelta"] > div {
-        color: #2cb7b9 !important;
+        color: #2CB7C1 !important;
         font-weight: 700 !important;
     }
-    /* Radio Buttons (z. B. LTP2 vs OBLA 4.0, Ansichtsauswahl) in HYCYS Türkis (#2cb7b9) statt Rot */
+    /* Radio Buttons (z. B. LTP2 vs OBLA 4.0, Ansichtsauswahl) in HYCYS Türkis (#2CB7C1) statt Rot */
     div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child[aria-checked="true"],
     div[data-testid="stRadio"] label div[role="radio"][aria-checked="true"],
     div[data-baseweb="radio"] input:checked + div,
     div[data-baseweb="radio"] div[aria-checked="true"] {
-        border-color: #2cb7b9 !important;
-        background-color: #2cb7b9 !important;
+        border-color: #2CB7C1 !important;
+        background-color: #2CB7C1 !important;
     }
     div[data-baseweb="radio"] input:checked + div > div,
     div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child[aria-checked="true"] > div {
-        background-color: #ffffff !important;
+        background-color: #FFFFFF !important;
     }
     div[data-baseweb="radio"]:hover input + div,
     div[data-testid="stRadio"] label:hover div[role="radio"] {
-        border-color: #2cb7b9 !important;
+        border-color: #2CB7C1 !important;
     }
     div[data-baseweb="radio"] input:focus + div {
-        box-shadow: 0 0 0 0.2rem rgba(44, 183, 185, 0.25) !important;
+        box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
     }
     /* Linke Sidebar in der Defaultansicht ca. 1/5 breiter (ca. 400px statt 336px) */
     section[data-testid="stSidebar"][aria-expanded="true"] {
         width: 400px !important;
         min-width: 400px !important;
+    }
+
+    /* HYCYS Typografie: Sora global in der App */
+    @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap');
+    html, body, [class*="css"], .stApp, .stMarkdown, .stText, .stButton button,
+    input, textarea, select, label, p, span, div, h1, h2, h3, h4, h5, h6, th, td {
+        font-family: 'Sora', sans-serif !important;
     }
     </style>
     """, unsafe_allow_html=True)
@@ -375,10 +398,10 @@ def check_app_password() -> bool:
         if os.path.exists("pdf_assets/page1_img3.png"):
             st.image("pdf_assets/page1_img3.png", use_container_width=True)
         else:
-            st.markdown("<h2 style='text-align:center; color:#595a59;'>HYCYS Diagnostik</h2>", unsafe_allow_html=True)
+            st.markdown("<h2 style='text-align:center; color:#636362;'>HYCYS Diagnostik</h2>", unsafe_allow_html=True)
 
         st.markdown(
-            "<div style='text-align:center; color:#595a59; font-weight:600; margin-bottom:12px;'>"
+            "<div style='text-align:center; color:#636362; font-weight:600; margin-bottom:12px;'>"
             "Bitte Coach-Account auswählen und Passwort eingeben:"
             "</div>",
             unsafe_allow_html=True,
@@ -1333,23 +1356,23 @@ def render_centered_html_table(df: pd.DataFrame, highlight_first_row: bool = Fal
     if df is None or df.empty:
         return
     headers_html = "".join(
-        f"<th style='text-align:center; padding:8px 10px; background-color:#2cb7b9; color:#ffffff; font-weight:700; font-size:13.5px; border:1px solid #e0e6e8;'>{col}</th>"
+        f"<th style='text-align:center; padding:8px 10px; background-color:#2CB7C1; color:#FFFFFF; font-weight:700; font-size:13.5px; border:1px solid #F5F5F7;'>{col}</th>"
         for col in df.columns
     )
     rows_html = []
     for r_idx, (_, row) in enumerate(df.iterrows()):
         is_hl = highlight_first_row and (r_idx == 0)
-        bg = "#eef8f8" if is_hl else ("#ffffff" if r_idx % 2 == 0 else "#f9fbfb")
+        bg = "#F5F5F7" if is_hl else ("#FFFFFF" if r_idx % 2 == 0 else "#F5F5F7")
         fw = "700" if is_hl else "400"
         cells_html = "".join(
-            f"<td style='text-align:center; padding:7px 10px; border:1px solid #e6ecec; color:#1a1a1a; font-weight:{fw}; font-size:13.5px;'>{val if pd.notna(val) else ''}</td>"
+            f"<td style='text-align:center; padding:7px 10px; border:1px solid #F5F5F7; color:#000000; font-weight:{fw}; font-size:13.5px;'>{val if pd.notna(val) else ''}</td>"
             for val in row.values
         )
         rows_html.append(f"<tr style='background-color:{bg};'>{cells_html}</tr>")
 
     table_html = f"""
     <div style="overflow-x:auto; margin-bottom:10px;">
-        <table style="width:100%; border-collapse:collapse; border-radius:6px; overflow:hidden; border:1px solid #d9e2e2;">
+        <table style="width:100%; border-collapse:collapse; border-radius:6px; overflow:hidden; border:1px solid #F5F5F7;">
             <thead><tr>{headers_html}</tr></thead>
             <tbody>{''.join(rows_html)}</tbody>
         </table>
@@ -1404,7 +1427,7 @@ def render_hycys_top_basisdaten(
 
         st.markdown(
             f"""
-            <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2cb7b9; background-color: #f8fafa; border-radius: 4px;">
+            <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2CB7C1; background-color: #F5F5F7; border-radius: 4px;">
                 {header_html}
             </div>
             """,
@@ -1412,7 +1435,7 @@ def render_hycys_top_basisdaten(
         )
 
     vla_clean = str(vlamax_str).replace("mmol/l/s", "").replace("mmol/L/s", "").strip()
-    vla_unit_html = '<span style="font-size:13px; color:#1a1a1a; font-weight:600;">mmol/l/s</span>' if vla_clean and vla_clean != "-" else ""
+    vla_unit_html = '<span style="font-size:13px; color:#000000; font-weight:600;">mmol/l/s</span>' if vla_clean and vla_clean != "-" else ""
 
     fett_kg = weight * (body_fat_pct / 100.0)
     ffm_kg = weight - fett_kg
@@ -1432,7 +1455,7 @@ def render_hycys_top_basisdaten(
     wedges, texts, autotexts = ax_bf.pie(
         [pct_fett, pct_frei],
         explode=(0.10, 0),
-        colors=["#2cb7b9", "#cdb663"],
+        colors=["#2CB7C1", "#CDB663"],
         autopct="",
         startangle=90,
         counterclock=False,
@@ -1502,7 +1525,7 @@ def render_hycys_top_basisdaten(
             autotext.set_fontsize(best_fs)
             autotext.set_position(best_pos)
 
-    handles_bf = [Patch(color="#2cb7b9", label="Fett"), Patch(color="#cdb663", label="Fettfrei")]
+    handles_bf = [Patch(color="#2CB7C1", label="Fett"), Patch(color="#CDB663", label="Fettfrei")]
     legend_bf = ax_bf.legend(
         handles=handles_bf,
         loc="center left",
@@ -1514,7 +1537,7 @@ def render_hycys_top_basisdaten(
     )
     for text in legend_bf.get_texts():
         text.set_weight("bold")
-        text.set_color("#1a1a1a")
+        text.set_color("#000000")
     plt.tight_layout(pad=0.04)
     buf_bf = io.BytesIO()
     fig_bf.savefig(buf_bf, format="png", dpi=300, bbox_inches="tight", pad_inches=0.02, facecolor="white")
@@ -1524,40 +1547,40 @@ def render_hycys_top_basisdaten(
     # 1. ZEILE: KÖRPERZUSAMMENSETZUNG + GUT LESBARES KUCHENDIAGRAMM
     show_bmi_tile = (not is_presentation) and (bmi_val is not None and bmi_val > 0)
     anthro_cols_css = "1fr 1fr 1fr 1fr" if show_bmi_tile else "1fr 1fr 1fr"
-    height_sub_html = f'<div style="font-size:11px; color:#1a1a1a;">(Größe: {int(round(height_cm))} cm)</div>' if (height_cm is not None and height_cm > 0) else ""
+    height_sub_html = f'<div style="font-size:11px; color:#000000;">(Größe: {int(round(height_cm))} cm)</div>' if (height_cm is not None and height_cm > 0) else ""
     bmi_tile_html = (
-        f'<div style="background:#f8fafa; padding:10px 6px; border-radius:6px; border:1px solid #edf2f2;">'
-        f'<div style="font-size:12px; color:#1a1a1a; font-weight:600;">BMI</div>'
-        f'<div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{bmi_val:.1f} kg/m²</div>'
+        f'<div style="background:#F5F5F7; padding:10px 6px; border-radius:6px; border:1px solid #F5F5F7;">'
+        f'<div style="font-size:12px; color:#000000; font-weight:600;">BMI</div>'
+        f'<div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{bmi_val:.1f} kg/m²</div>'
         f'{height_sub_html}'
         f'</div>'
     ) if show_bmi_tile else ""
 
     st.markdown(
         f'<div style="display:grid; grid-template-columns: 1.48fr 1.08fr; gap:14px; align-items:stretch;">'
-        f'<div style="border:1px solid #e0e8e8; border-left:5px solid #2cb7b9; border-radius:6px; padding:14px 18px; background-color:#ffffff; display:flex; flex-direction:column; justify-content:center;">'
-        f'<div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:10px; text-align:center;">'
+        f'<div style="border:1px solid #F5F5F7; border-left:5px solid #2CB7C1; border-radius:6px; padding:14px 18px; background-color:#FFFFFF; display:flex; flex-direction:column; justify-content:center;">'
+        f'<div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:10px; text-align:center;">'
         f'Anthropometrie'
         f'</div>'
         f'<div style="display:grid; grid-template-columns: {anthro_cols_css}; gap:10px; text-align:center;">'
-        f'<div style="background:#f8fafa; padding:10px 6px; border-radius:6px; border:1px solid #edf2f2;">'
-        f'<div style="font-size:12px; color:#1a1a1a; font-weight:600;">Gewicht</div>'
-        f'<div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{weight:.1f} kg</div>'
+        f'<div style="background:#F5F5F7; padding:10px 6px; border-radius:6px; border:1px solid #F5F5F7;">'
+        f'<div style="font-size:12px; color:#000000; font-weight:600;">Gewicht</div>'
+        f'<div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{weight:.1f} kg</div>'
         f'</div>'
         f'{bmi_tile_html}'
-        f'<div style="background:#f8fafa; padding:10px 6px; border-radius:6px; border:1px solid #edf2f2;">'
-        f'<div style="font-size:12px; color:#1a1a1a; font-weight:600;">Körperfettanteil</div>'
-        f'<div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{body_fat_pct:.1f} %</div>'
-        f'<div style="font-size:11px; color:#1a1a1a;">({fett_kg:.1f} kg Fettmasse)</div>'
+        f'<div style="background:#F5F5F7; padding:10px 6px; border-radius:6px; border:1px solid #F5F5F7;">'
+        f'<div style="font-size:12px; color:#000000; font-weight:600;">Körperfettanteil</div>'
+        f'<div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{body_fat_pct:.1f} %</div>'
+        f'<div style="font-size:11px; color:#000000;">({fett_kg:.1f} kg Fettmasse)</div>'
         f'</div>'
-        f'<div style="background:#f8fafa; padding:10px 6px; border-radius:6px; border:1px solid #edf2f2;">'
-        f'<div style="font-size:12px; color:#1a1a1a; font-weight:600;">Fettfreie Masse (LBM)</div>'
-        f'<div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{ffm_kg:.1f} kg</div>'
-        f'<div style="font-size:11px; color:#1a1a1a;">({ffm_pct:.1f} % fettfrei)</div>'
+        f'<div style="background:#F5F5F7; padding:10px 6px; border-radius:6px; border:1px solid #F5F5F7;">'
+        f'<div style="font-size:12px; color:#000000; font-weight:600;">Fettfreie Masse (LBM)</div>'
+        f'<div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{ffm_kg:.1f} kg</div>'
+        f'<div style="font-size:11px; color:#000000;">({ffm_pct:.1f} % fettfrei)</div>'
         f'</div>'
         f'</div>'
         f'</div>'
-        f'<div style="border:1px solid #e0e8e8; border-radius:6px; padding:6px 12px; background-color:#ffffff; display:flex; align-items:center; justify-content:center;">'
+        f'<div style="border:1px solid #F5F5F7; border-radius:6px; padding:6px 12px; background-color:#FFFFFF; display:flex; align-items:center; justify-content:center;">'
         f'<img src="data:image/png;base64,{b64_pie}" style="height:175px; width:auto; object-fit:contain; display:block;" />'
         f'</div>'
         f'</div>',
@@ -1569,17 +1592,17 @@ def render_hycys_top_basisdaten(
     with col_vo2:
         st.markdown(
             f"""
-            <div style="border:1px solid #e0e8e8; border-left:5px solid #2cb7b9; border-radius:6px; padding:12px 18px; background-color:#ffffff; margin-top:8px; text-align:center;">
-                <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">Aerobe Kapazität · VO2max</div>
+            <div style="border:1px solid #F5F5F7; border-left:5px solid #2CB7C1; border-radius:6px; padding:12px 18px; background-color:#FFFFFF; margin-top:8px; text-align:center;">
+                <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">Aerobe Kapazität · VO2max</div>
                 <div style="display:flex; justify-content:center; align-items:baseline; gap:18px; margin-top:4px;">
                     <div>
-                        <span style="font-size:24px; font-weight:800; color:#1a1a1a;">{rel_vo2max:.1f}</span>
-                        <span style="font-size:13px; color:#1a1a1a; font-weight:600;"> ml/min/kg (rel.)</span>
+                        <span style="font-size:24px; font-weight:800; color:#000000;">{rel_vo2max:.1f}</span>
+                        <span style="font-size:13px; color:#000000; font-weight:600;"> ml/min/kg (rel.)</span>
                     </div>
-                    <div style="color:#1a1a1a; font-size:18px;">|</div>
+                    <div style="color:#000000; font-size:18px;">|</div>
                     <div>
-                        <span style="font-size:24px; font-weight:800; color:#1a1a1a;">{int(round(abs_vo2max))}</span>
-                        <span style="font-size:13px; color:#1a1a1a; font-weight:600;"> ml/min (abs.)</span>
+                        <span style="font-size:24px; font-weight:800; color:#000000;">{int(round(abs_vo2max))}</span>
+                        <span style="font-size:13px; color:#000000; font-weight:600;"> ml/min (abs.)</span>
                     </div>
                 </div>
             </div>
@@ -1591,10 +1614,10 @@ def render_hycys_top_basisdaten(
     with col_vla:
         st.markdown(
             f"""
-            <div style="border:1px solid #e0e8e8; border-left:5px solid #2cb7b9; border-radius:6px; padding:12px 18px; background-color:#ffffff; margin-top:8px; text-align:center;">
-                <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">Glykolytische Rate · VLamax</div>
+            <div style="border:1px solid #F5F5F7; border-left:5px solid #2CB7C1; border-radius:6px; padding:12px 18px; background-color:#FFFFFF; margin-top:8px; text-align:center;">
+                <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">Glykolytische Rate · VLamax</div>
                 <div style="display:flex; justify-content:center; align-items:baseline; gap:8px; margin-top:4px;">
-                    <span style="font-size:24px; font-weight:800; color:#1a1a1a;">{vla_clean}</span>
+                    <span style="font-size:24px; font-weight:800; color:#000000;">{vla_clean}</span>
                     {vla_unit_html}
                 </div>
             </div>
@@ -1603,22 +1626,22 @@ def render_hycys_top_basisdaten(
         )
 
     # 3. ZEILE: SCHWELLENWERTE DER ANS / LTP2 + HF + % VO2 (ALLES IN SCHWARZ, BLAUE MARKIERUNG LINKS)
-    sub_ans_html = f"<span style='font-size:14px; color:#1a1a1a; font-weight:600; margin-left:8px;'>({ans_sub_str})</span>" if ans_sub_str else ""
+    sub_ans_html = f"<span style='font-size:14px; color:#000000; font-weight:600; margin-left:8px;'>({ans_sub_str})</span>" if ans_sub_str else ""
     st.markdown(
         f"""
-        <div style="border:1px solid #e0e8e8; border-left:5px solid #2cb7b9; border-radius:6px; padding:10px 18px; background-color:#ffffff; margin-top:8px;">
+        <div style="border:1px solid #F5F5F7; border-left:5px solid #2CB7C1; border-radius:6px; padding:10px 18px; background-color:#FFFFFF; margin-top:8px;">
             <div style="display:grid; grid-template-columns: 1.2fr 1fr 1fr; gap:16px; text-align:center; align-items:center;">
                 <div>
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">{ans_label}</div>
-                    <div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{ans_main_str}{sub_ans_html}</div>
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">{ans_label}</div>
+                    <div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{ans_main_str}{sub_ans_html}</div>
                 </div>
                 <div>
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">HF @ {ans_label}</div>
-                    <div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{hf_ans_str}</div>
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">HF @ {ans_label}</div>
+                    <div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{hf_ans_str}</div>
                 </div>
                 <div>
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">% VO2</div>
-                    <div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{vo2_pct_str}</div>
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">% VO2</div>
+                    <div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{vo2_pct_str}</div>
                 </div>
             </div>
         </div>
@@ -1627,18 +1650,18 @@ def render_hycys_top_basisdaten(
     )
 
     # 4. ZEILE (DARUNTER): LTP1 UND DESSEN HF (IDENTISCHES FORMAT WIE ANS, ALLES IN SCHWARZ, BLAUE MARKIERUNG LINKS)
-    sub_ltp1_html = f"<span style='font-size:14px; color:#1a1a1a; font-weight:600; margin-left:8px;'>({ltp1_sub_str})</span>" if ltp1_sub_str else ""
+    sub_ltp1_html = f"<span style='font-size:14px; color:#000000; font-weight:600; margin-left:8px;'>({ltp1_sub_str})</span>" if ltp1_sub_str else ""
     st.markdown(
         f"""
-        <div style="border:1px solid #e0e8e8; border-left:5px solid #2cb7b9; border-radius:6px; padding:10px 18px; background-color:#ffffff; margin-top:8px; margin-bottom:6px;">
+        <div style="border:1px solid #F5F5F7; border-left:5px solid #2CB7C1; border-radius:6px; padding:10px 18px; background-color:#FFFFFF; margin-top:8px; margin-bottom:6px;">
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; text-align:center; align-items:center;">
                 <div>
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">{ltp1_label}</div>
-                    <div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{ltp1_main_str}{sub_ltp1_html}</div>
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">{ltp1_label}</div>
+                    <div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{ltp1_main_str}{sub_ltp1_html}</div>
                 </div>
                 <div>
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase;">HF @ {ltp1_label}</div>
-                    <div style="font-size:21px; font-weight:800; color:#1a1a1a; margin-top:2px;">{hf_ltp1_str}</div>
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase;">HF @ {ltp1_label}</div>
+                    <div style="font-size:21px; font-weight:800; color:#000000; margin-top:2px;">{hf_ltp1_str}</div>
                 </div>
             </div>
         </div>
@@ -2068,7 +2091,7 @@ def render_ans_coaching_diagrams(
 
     # =========================================================================
     # DIAGRAMM 1 (LINKS): WASSERFALL-DIAGRAMM
-    # Farben: ANS (Ist & Potenzial) in Blau/Türkis (#2cb7b9), Potenzial-Hebel in Gold (#cdb663)
+    # Farben: ANS (Ist & Potenzial) in Blau/Türkis (#2CB7C1), Potenzial-Hebel in Gold (#CDB663)
     # =========================================================================
     with col_wf:
         st.markdown("#### Physiologischer Hebel")
@@ -2127,11 +2150,11 @@ def render_ans_coaching_diagrams(
             textposition="outside",
             textinfo="text",
             hoverinfo="x+text",
-            connector={"line": {"color": "#595a59", "width": 1.5, "dash": "dot"}},
-            # Potenziale in Gold (#cdb663), ANS (Ist & Potenzial) in Blau/Türkis (#2cb7b9)
-            increasing={"marker": {"color": "#cdb663", "line": {"color": "#9e8836", "width": 1.5}}},
-            decreasing={"marker": {"color": "#595a59", "line": {"color": "#333333", "width": 1.5}}},
-            totals={"marker": {"color": "#2cb7b9", "line": {"color": "#1a1a1a", "width": 2.0}}},
+            connector={"line": {"color": "#636362", "width": 1.5, "dash": "dot"}},
+            # Potenziale in Gold (#CDB663), ANS (Ist & Potenzial) in Blau/Türkis (#2CB7C1)
+            increasing={"marker": {"color": "#CDB663", "line": {"color": "#CDB663", "width": 1.5}}},
+            decreasing={"marker": {"color": "#636362", "line": {"color": "#000000", "width": 1.5}}},
+            totals={"marker": {"color": "#2CB7C1", "line": {"color": "#000000", "width": 2.0}}},
         ))
 
         min_v = min(v0, v1, v2, v3)
@@ -2144,13 +2167,13 @@ def render_ans_coaching_diagrams(
             yaxis=dict(
                 title=y_title,
                 range=[y_lo, y_hi],
-                gridcolor="#e6e6e6",
+                gridcolor="#F5F5F7",
                 showticklabels=(mode != "running"),
             ),
             xaxis=dict(title=""),
             height=430,
             margin=dict(l=45, r=30, t=30, b=40),
-            plot_bgcolor="#f9f9f9",
+            plot_bgcolor="#F5F5F7",
             showlegend=False,
         )
         st.plotly_chart(fig_wf, use_container_width=True)
@@ -2219,10 +2242,10 @@ def render_ans_coaching_diagrams(
             ]
 
         for r_ring, col_ring, z_r in [
-            (100, "#cdb663", 1),
-            (80,  "#2cb7b9", 2),
-            (60,  "#ffffff", 3),
-            (35,  "#595a59", 4),
+            (100, "#CDB663", 1),
+            (80,  "#2CB7C1", 2),
+            (60,  "#FFFFFF", 3),
+            (35,  "#636362", 4),
         ]:
             xr = [r_ring * np.cos(t) for t in angles_closed]
             yr = [r_ring * np.sin(t) for t in angles_closed]
@@ -2232,25 +2255,25 @@ def render_ans_coaching_diagrams(
             ax_p.plot(
                 [r_ring_line * np.cos(t) for t in angles_closed],
                 [r_ring_line * np.sin(t) for t in angles_closed],
-                color="#8c8d8c" if r_ring_line == 35 else "#b8b9b8",
+                color="#9E9898" if r_ring_line == 35 else "#9E9898",
                 linewidth=0.6,
                 zorder=5,
             )
         for t in angles_rad:
-            ax_p.plot([0, 35 * np.cos(t)], [0, 35 * np.sin(t)], color="#9e9f9e", linewidth=0.8, zorder=5)
-            ax_p.plot([35 * np.cos(t), 100 * np.cos(t)], [35 * np.sin(t), 100 * np.sin(t)], color="#595a59", linewidth=0.8, zorder=5)
+            ax_p.plot([0, 35 * np.cos(t)], [0, 35 * np.sin(t)], color="#9E9898", linewidth=0.8, zorder=5)
+            ax_p.plot([35 * np.cos(t), 100 * np.cos(t)], [35 * np.sin(t), 100 * np.sin(t)], color="#636362", linewidth=0.8, zorder=5)
         ax_p.plot([100 * np.cos(t) for t in angles_closed], [100 * np.sin(t) for t in angles_closed],
-                  color="#595a59", linewidth=1.2, zorder=8)
+                  color="#636362", linewidth=1.2, zorder=8)
 
         x_i = [r * np.cos(t) for r, t in zip(s_ist_ord, angles_closed)]
         y_i = [r * np.sin(t) for r, t in zip(s_ist_ord, angles_closed)]
-        ax_p.plot(x_i, y_i, color="#1a1a1a", linewidth=2.6, zorder=6)
-        ax_p.fill(x_i, y_i, color="#1a1a1a", alpha=0.10, zorder=5)
+        ax_p.plot(x_i, y_i, color="#000000", linewidth=2.6, zorder=6)
+        ax_p.fill(x_i, y_i, color="#000000", alpha=0.10, zorder=5)
 
         # Potenzial-Polygon in Grau gestrichelt
         x_p = [r * np.cos(t) for r, t in zip(s_pot_ord, angles_closed)]
         y_p = [r * np.sin(t) for r, t in zip(s_pot_ord, angles_closed)]
-        ax_p.plot(x_p, y_p, color="#595a59", linewidth=2.4, linestyle=(0, (4, 2)), zorder=7)
+        ax_p.plot(x_p, y_p, color="#636362", linewidth=2.4, linestyle=(0, (4, 2)), zorder=7)
 
         for lbl, t in zip(labels_pent, angles_rad):
             r_lbl = 113.0
@@ -2258,17 +2281,17 @@ def render_ans_coaching_diagrams(
             ha = "center" if abs(np.cos(t)) < 0.25 else ("left" if np.cos(t) > 0 else "right")
             va = "bottom" if np.sin(t) > 0.3 else ("top" if np.sin(t) < -0.3 else "center")
             ax_p.text(
-                lx, ly, lbl, size=7.2, fontweight="bold", color="#1a1a1a", ha=ha, va=va,
+                lx, ly, lbl, size=7.2, fontweight="bold", color="#000000", ha=ha, va=va,
                 zorder=10
             )
 
         legend_el = [
-            Patch(facecolor="#595a59", label="Schwach"),
-            Patch(facecolor="#ffffff", edgecolor="#cccccc", label="Zu verbessern"),
-            Patch(facecolor="#2cb7b9", label="Gut"),
-            Patch(facecolor="#cdb663", label="Sehr gut"),
-            Line2D([0], [0], color="#1a1a1a", lw=2.5, label="Athlet (Ist)"),
-            Line2D([0], [0], color="#595a59", lw=2.2, ls="--", label="Potenzial"),
+            Patch(facecolor="#636362", label="Schwach"),
+            Patch(facecolor="#FFFFFF", edgecolor="#F5F5F7", label="Zu verbessern"),
+            Patch(facecolor="#2CB7C1", label="Gut"),
+            Patch(facecolor="#CDB663", label="Sehr gut"),
+            Line2D([0], [0], color="#000000", lw=2.5, label="Athlet (Ist)"),
+            Line2D([0], [0], color="#636362", lw=2.2, ls="--", label="Potenzial"),
         ]
         ax_p.legend(handles=legend_el, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=3, frameon=False, fontsize=6.8)
         ax_p.set_xlim(-160, 160)
@@ -2351,7 +2374,7 @@ def sync_lauftest_input_df():
 # Primary Sportart Selection (must be the very first sidebar widget)
 _active_coach_user = st.session_state.get("logged_in_coach", st.session_state.get("coach", "Markus Hertlein"))
 st.sidebar.markdown(
-    f"<div style='font-size:12.5px; color:#595a59; background:#f4f8f8; padding:7px 10px; border-radius:5px; border-left:4px solid #2cb7b9; margin-bottom:8px;'>"
+    f"<div style='font-size:12.5px; color:#636362; background:#F5F5F7; padding:7px 10px; border-radius:5px; border-left:4px solid #2CB7C1; margin-bottom:8px;'>"
     f"👤 <b>Coach:</b> {_active_coach_user}"
     f"</div>",
     unsafe_allow_html=True,
@@ -2364,7 +2387,7 @@ def render_sidebar_account_and_remote_support(key_suffix: str = "main"):
     _cur_sid = st.session_state.get("_hycys_sid", "-")
     with st.sidebar.expander("🔑 Account & Remote-Support", expanded=False):
         st.markdown(
-            f"<div style='font-size:11.5px; color:#595a59; margin-bottom:8px;'>"
+            f"<div style='font-size:11.5px; color:#636362; margin-bottom:8px;'>"
             f"<b>Eingeloggt als:</b> {_cur_coach}<br>"
             f"<b>Session-ID:</b> <code>{_cur_sid}</code>"
             f"</div>",
@@ -3358,7 +3381,7 @@ elif sportart == "Radsport":
         with col_vm_r1:
             _rad_ansicht_lbl = "Diagnostik-Ansicht" if st.session_state.rad_view_mode == "🛠️ Diagnostik & Feineinstellung" else "Präsentationsansicht"
             st.markdown(
-                f"<div style='font-size:12.5px; color:#595a59; font-weight:500; padding-top:8px;'>Aktive Ansicht: <span style='color:#1a1a1a; font-weight:700;'>{_rad_ansicht_lbl}</span></div>",
+                f"<div style='font-size:12.5px; color:#636362; font-weight:500; padding-top:8px;'>Aktive Ansicht: <span style='color:#000000; font-weight:700;'>{_rad_ansicht_lbl}</span></div>",
                 unsafe_allow_html=True,
             )
         with col_vm_r2:
@@ -3401,13 +3424,13 @@ elif sportart == "Radsport":
         fatmax_hr_val = int(round(fatmax_row['hr'])) if 'hr' in fatmax_row and not np.isnan(fatmax_row['hr']) else int(round(fatmax_power * slope_val + intercept_val))
         if is_rad_pres:
             st.markdown(f"""
-                <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2cb7b9; background-color: #f8fafa; border-radius: 4px;">
+                <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2CB7C1; background-color: #F5F5F7; border-radius: 4px;">
                     <b>Athlet:</b> {athlete_name} &nbsp;|&nbsp; <b>Test-Datum:</b> {test_date}
                 </div>
                 """, unsafe_allow_html=True)
         else:
             st.markdown(f"""
-                <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2cb7b9; background-color: #f8fafa; border-radius: 4px;">
+                <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2CB7C1; background-color: #F5F5F7; border-radius: 4px;">
                     <b>Athlet:</b> {athlete_name} &nbsp;|&nbsp; <b>Sportart:</b> Radsport &nbsp;|&nbsp; <b>Test-Datum:</b> {test_date} &nbsp;|&nbsp; <b>Kategorie:</b> {kategorie} &nbsp;|&nbsp; <b>Coach:</b> {coach}
                 </div>
                 """, unsafe_allow_html=True)
@@ -3446,7 +3469,7 @@ elif sportart == "Radsport":
                         x=st.session_state.sprint_times,
                         y=st.session_state.sprint_powers,
                         mode='lines',
-                        line=dict(color='#00a1e0', width=3),
+                        line=dict(color='#2CB7C1', width=3),
                         name='Leistung',
                         customdata=_sp_times_hover,
                         hovertemplate="<b>%{customdata} Sekunden und %{y:.0f} W</b><extra></extra>",
@@ -3456,13 +3479,13 @@ elif sportart == "Radsport":
                     fig_sprint.add_hline(
                         y=sprint_palak,
                         line_dash="dot",
-                        line_color="#cdb663",
+                        line_color="#CDB663",
                         annotation_text=f"96.5% Pmax ({sprint_palak:.0f} W)",
                         annotation_position="bottom left"
                     )
                     fig_sprint.add_vrect(
                         x0=0.0, x1=t_alak,
-                        fillcolor="rgba(0, 161, 224, 0.1)",
+                        fillcolor="rgba(44, 183, 193, 0.1)",
                         layer="below", line_width=0,
                         annotation_text="Alaktazid (t_alak)",
                         annotation_position="top left"
@@ -3478,27 +3501,27 @@ elif sportart == "Radsport":
                     if _sp_t_max > t_bel + 0.05:
                         fig_sprint.add_vrect(
                             x0=t_bel, x1=_sp_t_max,
-                            fillcolor="rgba(150, 150, 150, 0.18)",
+                            fillcolor="rgba(158, 152, 152, 0.18)",
                             layer="below", line_width=0,
                             annotation_text="nicht gewertet (Leistungsplateau)",
                             annotation_position="bottom right",
-                            annotation_font=dict(size=10, color="#777"),
+                            annotation_font=dict(size=10, color="#9E9898"),
                         )
                     fig_sprint.add_vline(
                         x=t_bel,
                         line_dash="dash",
-                        line_color="#d62728",
+                        line_color="#FFB938",
                         line_width=2,
                         annotation_text=f"Ende Sprint t_bel = {t_bel:.1f} s",
                         annotation_position="top left",
-                        annotation_font=dict(size=11, color="#d62728"),
+                        annotation_font=dict(size=11, color="#FFB938"),
                     )
                     fig_sprint.update_layout(
                         xaxis_title="Zeit [Sekunden]",
                         yaxis_title="Leistung [Watt]",
                         height=460,
                         margin=dict(l=45, r=35, t=20, b=40),
-                        plot_bgcolor='#f9f9f9',
+                        plot_bgcolor='#F5F5F7',
                         legend=dict(x=0.02, y=0.98, bgcolor="rgba(255,255,255,0.7)")
                     )
                     st.plotly_chart(fig_sprint, use_container_width=True)
@@ -3507,29 +3530,29 @@ elif sportart == "Radsport":
 
             with col_sprint_2:
                 _plateau_row_html = (
-                    f'<tr style="border-bottom: 1px solid #e6e6e6; color:#777; font-size:0.85em;">'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color:#9E9898; font-size:0.85em;">'
                     f'<td style="padding: 4px 0;" colspan="2">Leistungsplateau am Ende (&gt; {SPRINT_PLATEAU_MIN_POINTS} gleiche Werte) '
                     f'ab {t_bel:.1f} s nicht gewertet (Aufzeichnung bis {float(max(st.session_state.sprint_times)):.1f} s)</td></tr>'
                     if (st.session_state.get("sprint_times") and float(max(st.session_state.sprint_times)) > t_bel + 0.05)
                     else ""
                 )
                 _sprint_box_html = (
-                    '<div style="border: 1px solid #e6e6e6; border-radius: 8px; padding: 15px; background-color: #f9f9f9; color: #222;">'
-                    '<h4 style="margin-top:0; color: #111;">Dauer der Phasen</h4>'
+                    '<div style="border: 1px solid #F5F5F7; border-radius: 8px; padding: 15px; background-color: #F5F5F7; color: #000000;">'
+                    '<h4 style="margin-top:0; color: #000000;">Dauer der Phasen</h4>'
                     '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{t_bel:.1f} s</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{t_bel:.1f} s</td></tr>'
                     f'{_plateau_row_html}'
-                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{t_alak:.1f} s</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #e6e6e6; color: #cdb663;"><td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{t_glyc:.1f} s</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{t_alak:.1f} s</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #CDB663;"><td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{t_glyc:.1f} s</b></td></tr>'
                     '</table>'
-                    '<h4 style="margin-top: 15px; color: #111;">Laktat-Differenz</h4>'
+                    '<h4 style="margin-top: 15px; color: #000000;">Laktat-Differenz</h4>'
                     '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{avg_rest_lac:.2f} mmol/L</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #e6e6e6;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{max_post_lac:.2f} mmol/L</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #e6e6e6; color: #00a1e0;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/L</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{avg_rest_lac:.2f} mmol/L</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{max_post_lac:.2f} mmol/L</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/L</b></td></tr>'
                     '</table>'
-                    '<h4 style="margin-top:15px; margin-bottom:5px; color: #111;">VLamax Berechnung</h4>'
-                    '<div style="font-family: monospace; font-size:13px; background-color:#ffffff; padding:10px; border-radius:4px; border: 1px solid #e6e6e6; text-align:center; color: #111;">'
+                    '<h4 style="margin-top:15px; margin-bottom:5px; color: #000000;">VLamax Berechnung</h4>'
+                    '<div style="font-family: Sora, sans-serif; font-size:13px; background-color:#FFFFFF; padding:10px; border-radius:4px; border: 1px solid #F5F5F7; text-align:center; color: #000000;">'
                     'VLamax = &Delta;La / t_glyc <br>'
                     f'VLamax = {max_post_lac - avg_rest_lac:.2f} / {t_glyc:.1f} <br>'
                     f'<b>VLamax = {vlamax:.3f} mmol/l/s</b>'
@@ -3654,32 +3677,32 @@ elif sportart == "Radsport":
             _khm_fat_str = f"{carb_match_fat_g:.1f}".replace(".", ",")
             st.markdown(
                 f"""
-                <div style="border:1px solid #e0e8e8; border-left:5px solid #cdb663; border-radius:6px; padding:14px 16px; background-color:#ffffff; margin-top:6px;">
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase; margin-bottom:10px;">
+                <div style="border:1px solid #F5F5F7; border-left:5px solid #CDB663; border-radius:6px; padding:14px 16px; background-color:#FFFFFF; margin-top:6px;">
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase; margin-bottom:10px;">
                         ⚡ KH-Match bei {int(round(carb_intake))} g KH/h Zufuhr (Version 1 - HYCYS Berechnung (Mader))
                     </div>
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; text-align:center;">
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">KH-Match Leistung</div>
-                            <div style="font-size:20px; font-weight:800; color:#1a1a1a;">{carb_match_power} W</div>
-                            <div style="font-size:11px; color:#595a59;">({_khm_rel_str} W/kg)</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">KH-Match Leistung</div>
+                            <div style="font-size:20px; font-weight:800; color:#000000;">{carb_match_power} W</div>
+                            <div style="font-size:11px; color:#636362;">({_khm_rel_str} W/kg)</div>
                         </div>
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">HF @ KH-Match</div>
-                            <div style="font-size:20px; font-weight:800; color:#d9534f;">{carb_match_hr} bpm</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">HF @ KH-Match</div>
+                            <div style="font-size:20px; font-weight:800; color:#FFB938;">{carb_match_hr} bpm</div>
                         </div>
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">KH-Verbrauch</div>
-                            <div style="font-size:20px; font-weight:800; color:#cdb663;">{int(round(carb_match_kh_g))} g/h</div>
-                            <div style="font-size:11px; color:#595a59;">= Input ({int(round(carb_intake))} g/h)</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">KH-Verbrauch</div>
+                            <div style="font-size:20px; font-weight:800; color:#CDB663;">{int(round(carb_match_kh_g))} g/h</div>
+                            <div style="font-size:11px; color:#636362;">= Input ({int(round(carb_intake))} g/h)</div>
                         </div>
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">Fett & Gesamtenergie</div>
-                            <div style="font-size:17px; font-weight:800; color:#2cb7b9;">{_khm_fat_str} g/h Fett</div>
-                            <div style="font-size:11px; color:#595a59;">({int(round(carb_match_ee_ges))} kcal/h gesamt)</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">Fett & Gesamtenergie</div>
+                            <div style="font-size:17px; font-weight:800; color:#2CB7C1;">{_khm_fat_str} g/h Fett</div>
+                            <div style="font-size:11px; color:#636362;">({int(round(carb_match_ee_ges))} kcal/h gesamt)</div>
                         </div>
                     </div>
-                    <div style="margin-top:10px; font-size:13px; color:#1a1a1a; line-height:1.45;">
+                    <div style="margin-top:10px; font-size:13px; color:#000000; line-height:1.45;">
                         Bei <b>{int(round(carb_intake))} g KH/h</b> kannst du <b>{carb_match_power} W ({_khm_rel_str} W/kg)</b> fahren – dein Kohlenhydratverbrauch ist genauso groß wie dein Input.
                     </div>
                 </div>
@@ -3695,25 +3718,25 @@ elif sportart == "Radsport":
                 _v2_fat_str = f"{galibier_rad['carb_match_fat_g']:.1f}".replace(".", ",")
                 st.markdown(
                     f"""
-                    <div style="border:1px solid #e0e8e8; border-left:5px solid #1f7a8c; border-radius:6px; padding:10px 14px; background-color:#f8fbfb; margin-top:8px; font-size:12.5px; color:#1a1a1a;">
-                        <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#1f7a8c;">
+                    <div style="border:1px solid #F5F5F7; border-left:5px solid #4497C7; border-radius:6px; padding:10px 14px; background-color:#F5F5F7; margin-top:8px; font-size:12.5px; color:#000000;">
+                        <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#4497C7;">
                             Version 2 - Galibier (AI Diagnostics)
                         </div>
                         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; text-align:center;">
-                            <div style="background:#ffffff; padding:6px; border-radius:4px; border:1px solid #e6ecec;">
-                                <div style="font-size:10.5px; color:#595a59;">KH-Match (V2)</div>
+                            <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
+                                <div style="font-size:10.5px; color:#636362;">KH-Match (V2)</div>
                                 <div style="font-size:15px; font-weight:800;">{_v2_khm_p} W ({_v2_khm_rel} W/kg)</div>
-                                <div style="font-size:10.5px; color:#d9534f; font-weight:700;">HF: {_v2_khm_hr} bpm | {_v2_fat_str} g/h Fett</div>
+                                <div style="font-size:10.5px; color:#FFB938; font-weight:700;">HF: {_v2_khm_hr} bpm | {_v2_fat_str} g/h Fett</div>
                             </div>
-                            <div style="background:#ffffff; padding:6px; border-radius:4px; border:1px solid #e6ecec;">
-                                <div style="font-size:10.5px; color:#595a59;">Fatmax (V2 vs. V1)</div>
-                                <div style="font-size:15px; font-weight:800; color:#1f7a8c;">{_v2_fm_p} W</div>
-                                <div style="font-size:10.5px; color:#595a59;">V1: {fatmax_power} W</div>
+                            <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
+                                <div style="font-size:10.5px; color:#636362;">Fatmax (V2 vs. V1)</div>
+                                <div style="font-size:15px; font-weight:800; color:#4497C7;">{_v2_fm_p} W</div>
+                                <div style="font-size:10.5px; color:#636362;">V1: {fatmax_power} W</div>
                             </div>
-                            <div style="background:#ffffff; padding:6px; border-radius:4px; border:1px solid #e6ecec;">
-                                <div style="font-size:10.5px; color:#595a59;">MLSS / ANS (V2 vs. V1)</div>
+                            <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
+                                <div style="font-size:10.5px; color:#636362;">MLSS / ANS (V2 vs. V1)</div>
                                 <div style="font-size:15px; font-weight:800;">{_v2_mlss_p} W</div>
-                                <div style="font-size:10.5px; color:#595a59;">V1: {ans_power} W</div>
+                                <div style="font-size:10.5px; color:#636362;">V1: {ans_power} W</div>
                             </div>
                         </div>
                     </div>
@@ -3741,7 +3764,7 @@ elif sportart == "Radsport":
                 fig_met_u.add_trace(go.Scatter(
                     x=p_vals_r, y=ee_tot_r,
                     mode='lines',
-                    line=dict(color='#595a59', width=3),
+                    line=dict(color='#636362', width=3),
                     name='Gesamtenergieverbrauch [kcal/h]',
                     customdata=custom_rad_hover,
                     hovertemplate=(
@@ -3756,7 +3779,7 @@ elif sportart == "Radsport":
                 fig_met_u.add_trace(go.Scatter(
                     x=p_vals_r, y=ee_fat_r,
                     mode='lines',
-                    line=dict(color='#2cb7b9', width=3),
+                    line=dict(color='#2CB7C1', width=3),
                     name='Fett: Version 1 - HYCYS Berechnung (Mader) [kcal/h]',
                     hoverinfo='skip',
                     yaxis='y'
@@ -3764,7 +3787,7 @@ elif sportart == "Radsport":
                 fig_met_u.add_trace(go.Scatter(
                     x=p_vals_r, y=kh_g_r,
                     mode='lines',
-                    line=dict(color='#cdb663', width=3),
+                    line=dict(color='#CDB663', width=3),
                     name='KH: Version 1 - HYCYS Berechnung (Mader) [g/h]',
                     hoverinfo='skip',
                     yaxis='y2'
@@ -3777,7 +3800,7 @@ elif sportart == "Radsport":
                             x=np.concatenate([p_vals_r, p_vals_r[::-1]]),
                             y=np.concatenate([galibier_rad["ee_fat_high"], galibier_rad["ee_fat_low"][::-1]]),
                             fill="toself",
-                            fillcolor="rgba(31, 122, 140, 0.13)",
+                            fillcolor="rgba(68, 151, 199, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
                             name="Fett Spannweite: Version 2 - Galibier (AI Diagnostics)",
@@ -3787,7 +3810,7 @@ elif sportart == "Radsport":
                             x=np.concatenate([p_vals_r, p_vals_r[::-1]]),
                             y=np.concatenate([galibier_rad["kh_g_high"], galibier_rad["kh_g_low"][::-1]]),
                             fill="toself",
-                            fillcolor="rgba(184, 134, 11, 0.13)",
+                            fillcolor="rgba(205, 182, 99, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
                             name="KH Spannweite: Version 2 - Galibier (AI Diagnostics)",
@@ -3806,7 +3829,7 @@ elif sportart == "Radsport":
                         x=p_vals_r,
                         y=galibier_rad["ee_fat"],
                         mode="lines",
-                        line=dict(color="#0d5c75", width=3, dash="dot"),
+                        line=dict(color="#4497C7", width=3, dash="dot"),
                         name="Fett: Version 2 - Galibier (AI Diagnostics) [kcal/h]",
                         customdata=_v2_rad_hover,
                         hovertemplate="Fett (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
@@ -3816,7 +3839,7 @@ elif sportart == "Radsport":
                         x=p_vals_r,
                         y=galibier_rad["kh_g"],
                         mode="lines",
-                        line=dict(color="#b8860b", width=3, dash="dot"),
+                        line=dict(color="#FFB938", width=3, dash="dot"),
                         name="KH: Version 2 - Galibier (AI Diagnostics) [g/h]",
                         customdata=_v2_rad_hover,
                         hovertemplate="KH (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
@@ -3829,7 +3852,7 @@ elif sportart == "Radsport":
                     fig_met_u.add_vrect(
                         x0=_fm_x0_r,
                         x1=_fm_x1_r,
-                        fillcolor="rgba(44, 183, 185, 0.20)",
+                        fillcolor="rgba(44, 183, 193, 0.20)",
                         line_width=0,
                         layer="below",
                     )
@@ -3842,13 +3865,13 @@ elif sportart == "Radsport":
                         showarrow=False,
                         xanchor="center",
                         yanchor="top",
-                        font=dict(size=14, color="#1d8f91", family="Arial"),
+                        font=dict(size=14, color="#2CB7C1", family="Sora"),
                     )
                 if 0 < carb_match_power <= int(p_vals_r[-1]):
                     fig_met_u.add_vline(
                         x=carb_match_power,
                         line_dash="dot",
-                        line_color="#cdb663",
+                        line_color="#CDB663",
                         line_width=2.5,
                     )
                     fig_met_u.add_annotation(
@@ -3861,13 +3884,13 @@ elif sportart == "Radsport":
                         xanchor="left",
                         yanchor="bottom",
                         xshift=6,
-                        font=dict(size=14, color="#9e8836", family="Arial"),
+                        font=dict(size=14, color="#CDB663", family="Sora"),
                     )
                 if 0 < ans_power <= int(p_vals_r[-1]):
                     fig_met_u.add_vline(
                         x=ans_power,
                         line_dash="dash",
-                        line_color="#595a59",
+                        line_color="#636362",
                     )
                     fig_met_u.add_annotation(
                         x=ans_power,
@@ -3879,20 +3902,20 @@ elif sportart == "Radsport":
                         xanchor="left",
                         yanchor="top",
                         xshift=6,
-                        font=dict(size=13, color="#595a59", family="Arial"),
+                        font=dict(size=13, color="#636362", family="Sora"),
                     )
                 fig_met_u.update_layout(
-                    xaxis=dict(title="Leistung [Watt]", range=[0, int(p_vals_r[-1])], gridcolor="#e6e6e6"),
+                    xaxis=dict(title="Leistung [Watt]", range=[0, int(p_vals_r[-1])], gridcolor="#F5F5F7"),
                     yaxis=dict(
-                        title=dict(text="Energie [kcal/h]", font=dict(color="#595a59")),
-                        tickfont=dict(color="#595a59"),
+                        title=dict(text="Energie [kcal/h]", font=dict(color="#636362")),
+                        tickfont=dict(color="#636362"),
                         tickformat=".0f",
                         range=[0, float(np.max(ee_tot_r)) * 1.12],
-                        gridcolor="#e6e6e6",
+                        gridcolor="#F5F5F7",
                     ),
                     yaxis2=dict(
-                        title=dict(text="Kohlenhydratverbrauch [g/h]", font=dict(color="#cdb663")),
-                        tickfont=dict(color="#cdb663"),
+                        title=dict(text="Kohlenhydratverbrauch [g/h]", font=dict(color="#CDB663")),
+                        tickfont=dict(color="#CDB663"),
                         tickformat=".0f",
                         range=[0, float(np.max(kh_g_r)) * 1.12],
                         overlaying="y",
@@ -3903,7 +3926,7 @@ elif sportart == "Radsport":
                     height=530,
                     legend=dict(orientation="h", x=0.5, xanchor="center", y=1.08, bgcolor="rgba(255,255,255,0.85)"),
                     margin=dict(l=55, r=55, t=55, b=50),
-                    plot_bgcolor='#f9f9f9'
+                    plot_bgcolor='#F5F5F7'
                 )
                 st.plotly_chart(fig_met_u, use_container_width=True)
 
@@ -3949,7 +3972,7 @@ elif sportart == "Radsport":
                 f"{int(round((_hr_at_p_rad(0.0) + _hr_at_p_rad(p_z1_max_r)) / 2.0))}",
             ),
             (
-                "Zone 2 - Grundlagenbereich unten",
+                "Zone 2a - Grundlagenbereich unten",
                 f"{_rnd_rad_w(p_z1_max_r)}",
                 f"{_rnd_rad_w(p_z2_mid_r)}",
                 f"{_rnd_rad_w((p_z1_max_r + p_z2_mid_r) / 2.0)}",
@@ -3958,7 +3981,7 @@ elif sportart == "Radsport":
                 f"{int(round((_hr_at_p_rad(p_z1_max_r) + _hr_at_p_rad(p_z2_mid_r)) / 2.0))}",
             ),
             (
-                "Zone 2 - Grundlagenbereich oben",
+                "Zone 2b - Grundlagenbereich oben",
                 f"{_rnd_rad_w(p_z2_mid_r)}",
                 f"{_rnd_rad_w(p_lt1_r)}",
                 f"{p_z2_hi_zl_r}",
@@ -3976,7 +3999,7 @@ elif sportart == "Radsport":
                 f"{int(round((_hr_at_p_rad(p_lt1_r) + _hr_at_p_rad(p_z3_max_r)) / 2.0))}",
             ),
             (
-                "Zone 4 - Schwelle",
+                "Zone 4 - Schwelle / LT2",
                 f"{_rnd_rad_w(p_z4_min_r)}",
                 f"{_rnd_rad_w(p_z4_max_r)}",
                 f"{_rnd_rad_w(p_lt2_r)}",
@@ -5067,10 +5090,10 @@ def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2):
     if not (isinstance(v_lt2, (int, float, np.number)) and pd.notna(v_lt2) and v_lt2 > 0):
         return [
             ("Zone 1 - Regeneration",            "-", "-", "-", "-", "-", "-"),
-            ("Zone 2 - Grundlagenbereich unten", "-", "-", "-", "-", "-", "-"),
-            ("Zone 2 - Grundlagenbereich oben",  "-", "-", "-", "-", "-", "-"),
+            ("Zone 2a - Grundlagenbereich unten", "-", "-", "-", "-", "-", "-"),
+            ("Zone 2b - Grundlagenbereich oben",  "-", "-", "-", "-", "-", "-"),
             ("Zone 3 - Übergang / Tempo",        "-", "-", "-", "-", "-", "-"),
-            ("Zone 4 - Schwelle",                "-", "-", "-", "-", "-", "-"),
+            ("Zone 4 - Schwelle / LT2",          "-", "-", "-", "-", "-", "-"),
             ("Zone 5 - VO2max / HIT",            "-", "-", "-", "-", "-", "-"),
         ]
 
@@ -5085,11 +5108,11 @@ def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2):
          "-", _fmt_pace(v1 * 0.85), _fmt_pace(v1 * 0.80),
          "-", _fmt_hr(h1 * 0.90), _fmt_hr(h1 * 0.85)),
 
-        ("Zone 2 - Grundlagenbereich unten",
+        ("Zone 2a - Grundlagenbereich unten",
          _fmt_pace(v1 * 0.85), _fmt_pace(v1 * 0.93), _fmt_pace(v1 * 0.89),
          _fmt_hr(h1 * 0.90), _fmt_hr(h1 * 0.95), _fmt_hr(h1 * 0.93)),
 
-        ("Zone 2 - Grundlagenbereich oben",
+        ("Zone 2b - Grundlagenbereich oben",
          _fmt_pace(v1 * 0.93), _fmt_pace(v1), _fmt_pace(v1 * 0.97),
          _fmt_hr(h1 * 0.95), _fmt_hr(h1), _fmt_hr(h1 * 0.98)),
 
@@ -5097,7 +5120,7 @@ def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2):
          _fmt_pace(v1), _fmt_pace(v2 * 0.97), _fmt_pace((v1 + v2 * 0.97) / 2.0),
          _fmt_hr(h1), _fmt_hr(h2 * 0.97), _fmt_hr((h1 + h2 * 0.97) / 2.0)),
 
-        ("Zone 4 - Schwelle",
+        ("Zone 4 - Schwelle / LT2",
          _fmt_pace(v2 * 0.97), _fmt_pace(v2 * 1.03), _fmt_pace(v2),
          _fmt_hr(h2 * 0.97), _fmt_hr(h2 * 1.03), _fmt_hr(h2)),
 
@@ -5114,22 +5137,39 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     pdf = FPDF(unit='pt')
     pdf.set_auto_page_break(auto=False)
 
-    # Standard colors from the template
-    c_teal = (44, 183, 185)       # #2cb7b9
-    c_gold = (205, 182, 99)       # #cdb663
-    c_dark_grey = (89, 90, 89)    # #595a59
+    _fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+    _sora_reg = os.path.join(_fonts_dir, "Sora-Regular.ttf")
+    _sora_bold = os.path.join(_fonts_dir, "Sora-Bold.ttf")
+    if os.path.exists(_sora_reg) and os.path.exists(_sora_bold):
+        pdf.add_font('Sora', '', _sora_reg, uni=True)
+        pdf.add_font('Sora', 'B', _sora_bold, uni=True)
+        pdf_font = 'Sora'
+    else:
+        pdf_font = 'Arial'
+
+    # Official HYCYS brand colors
+    c_teal = (44, 183, 193)       # #2CB7C1 Pacific Blue
+    c_gold = (205, 182, 99)       # #CDB663 Gold
+    c_dark_grey = (99, 99, 98)    # #636362 Solid Grey
     c_black = (0, 0, 0)
     c_white = (255, 255, 255)
 
     # Helper function to set fonts & colors and draw text
-    def draw_text(x, y, text, size=8.3, font_style='', color=c_black, font_name='Arial'):
-        pdf.set_font(font_name, font_style, size)
+    def draw_text(x, y, text, size=8.3, font_style='', color=c_black, font_name=None):
+        fname = font_name or pdf_font
+        pdf.set_font(fname, font_style, size)
         pdf.set_text_color(*color)
-        pdf.text(x, y + size * 0.85, text.encode('latin-1', 'replace').decode('latin-1'))
+        txt = str(text)
+        if fname == 'Arial':
+            txt = txt.encode('latin-1', 'replace').decode('latin-1')
+        pdf.text(x, y + size * 0.85, txt)
 
     def draw_text_centered(cx, y, text, size=8.3, font_style='', color=c_black):
-        pdf.set_font('Arial', font_style, size)
-        w = pdf.get_string_width(str(text).encode('latin-1', 'replace').decode('latin-1'))
+        pdf.set_font(pdf_font, font_style, size)
+        txt = str(text)
+        if pdf_font == 'Arial':
+            txt = txt.encode('latin-1', 'replace').decode('latin-1')
+        w = pdf.get_string_width(txt)
         draw_text(cx - w / 2.0, y, text, size=size, font_style=font_style, color=color)
 
     # Helper function to draw colored rectangles
@@ -5428,7 +5468,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     wedges, texts, autotexts = ax.pie(
         [pct_fett, pct_frei],
         explode=(0.12, 0),
-        colors=['#2cb7b9', '#cdb663'],
+        colors=['#2CB7C1', '#CDB663'],
         autopct=lambda p: f"{p:.1f} %".replace('.', ','),
         startangle=90,
         counterclock=False,
@@ -5448,11 +5488,11 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     ax.axis('equal')
     from matplotlib.patches import Patch
-    handles = [Patch(color='#2cb7b9', label='Fett'), Patch(color='#cdb663', label='Fettfrei')]
+    handles = [Patch(color='#2CB7C1', label='Fett'), Patch(color='#CDB663', label='Fettfrei')]
     legend = ax.legend(handles=handles, loc='center left', bbox_to_anchor=(1.05, 0.5), fontsize=8, frameon=False)
     for text in legend.get_texts():
         text.set_weight('bold')
-        text.set_color('#595a59')
+        text.set_color('#636362')
     fig.patch.set_facecolor('white')
     plt.tight_layout(pad=0.3)
     with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp_pie:
@@ -5528,9 +5568,9 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         # Wo delta_vo2 <= 0 ist, Laktatproduktion auf > y2_max setzen, damit die goldene Kurve wie in Excel nach oben ausläuft
         lac_prod_plot = np.where(delta_vo2_grid[mask_lac] > 0, lac_prod_raw, 15.0)
 
-        ax.plot(v_lac_plot, vo2_abs_plot, color='#595a59', linewidth=2.5)
-        ax2.plot(v_lac_plot, lac_clear_plot, color='#2cb7b9', linewidth=2.5)
-        ax2.plot(v_lac_plot, lac_prod_plot, color='#cdb663', linewidth=2.5, linestyle='-')
+        ax.plot(v_lac_plot, vo2_abs_plot, color='#636362', linewidth=2.5)
+        ax2.plot(v_lac_plot, lac_clear_plot, color='#2CB7C1', linewidth=2.5)
+        ax2.plot(v_lac_plot, lac_prod_plot, color='#CDB663', linewidth=2.5, linestyle='-')
 
         max_vo2_plot = float(np.max(vo2_abs_plot)) if len(vo2_abs_plot) > 0 else 4500.0
         y1_lac_max = max(5500.0, math.ceil(max_vo2_plot * 1.20 / 500.0) * 500.0)
@@ -5548,13 +5588,13 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
             v_lbl_vo2 = v_lac_plot[0] + 0.25 * x_span
             y_lbl_vo2 = float(np.interp(v_lbl_vo2, v_lac_plot, vo2_abs_plot)) + 0.12 * y1_lac_max
             ax.text(v_lbl_vo2, min(y_lbl_vo2, 0.88 * y1_lac_max), 'Sauerstoffaufnahme - VO2',
-                    color='#595a59', fontsize=7.5, fontweight='bold', ha='center', va='center', bbox=bbox_props, zorder=10)
+                    color='#636362', fontsize=7.5, fontweight='bold', ha='center', va='center', bbox=bbox_props, zorder=10)
 
             # 2. Label 'Laktatabbau' über der türkisen Laktatabbau-Kurve bei ~35 % der X-Achse
             v_lbl_clr = v_lac_plot[0] + 0.35 * x_span
             y_clr_at_v = float(np.interp(v_lbl_clr, v_lac_plot, lac_clear_plot))
             ax2.text(v_lbl_clr, min(0.85 * y2_lac_max, y_clr_at_v + 0.11 * y2_lac_max), 'Laktatabbau',
-                     color='#2cb7b9', fontsize=7.5, fontweight='bold', ha='center', va='center', bbox=bbox_props, zorder=10)
+                     color='#2CB7C1', fontsize=7.5, fontweight='bold', ha='center', va='center', bbox=bbox_props, zorder=10)
 
             # 3. Label 'Laktatproduktion' links vom steilen Ast der goldenen Kurve über der Kurve (wie im Original-HYCYS-PDF)
             valid_prd_mask = lac_prod_plot <= y2_lac_max
@@ -5566,48 +5606,48 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
             else:
                 v_lbl_prd = v_lac_plot[0] + 0.70 * x_span
             ax2.text(v_lbl_prd, 1.15, 'Laktatproduktion',
-                     color='#cdb663', fontsize=7.5, fontweight='bold', ha='center', va='center', bbox=bbox_props, zorder=10)
+                     color='#CDB663', fontsize=7.5, fontweight='bold', ha='center', va='center', bbox=bbox_props, zorder=10)
     else:
         if uploaded_file is not None and len(vo2_steady_abs) > 0:
-            ax.plot(speed[:len(vo2_steady_abs)], vo2_steady_abs, color='#595a59', linewidth=2.5)
+            ax.plot(speed[:len(vo2_steady_abs)], vo2_steady_abs, color='#636362', linewidth=2.5)
         ax.set_ylim(0, 5500)
         ax.set_yticks(np.arange(0, 5501, 500))
         poly_coeffs = np.polyfit(speed, lactate, 3)
         poly_func = np.poly1d(poly_coeffs)
-        ax2.plot(v_arr, poly_func(v_arr), color='#2cb7b9', linewidth=2.5)
+        ax2.plot(v_arr, poly_func(v_arr), color='#2CB7C1', linewidth=2.5)
         lac_prod = lactate[0] + (lactate[-1] - lactate[0]) * ((v_arr - v_start) / max(v_end - v_start, 1e-6)) ** 3.5
-        ax2.plot(v_arr, lac_prod, color='#cdb663', linewidth=2.5, linestyle='-')
+        ax2.plot(v_arr, lac_prod, color='#CDB663', linewidth=2.5, linestyle='-')
         ax2.set_ylim(0, 5.0)
         ax2.set_yticks(np.arange(0.0, 5.01, 0.5))
-        ax.text(0.26, 0.56, 'Sauerstoffaufnahme - VO2', color='#595a59', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax.transAxes, bbox=bbox_props, zorder=10)
-        ax2.text(0.36, 0.40, 'Laktatabbau', color='#2cb7b9', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
-        ax2.text(0.75, 0.29, 'Laktatproduktion', color='#cdb663', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
+        ax.text(0.26, 0.56, 'Sauerstoffaufnahme - VO2', color='#636362', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax.transAxes, bbox=bbox_props, zorder=10)
+        ax2.text(0.36, 0.40, 'Laktatabbau', color='#2CB7C1', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
+        ax2.text(0.75, 0.29, 'Laktatproduktion', color='#CDB663', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
 
-    ax.set_ylabel(r'$\mathbf{VO_2}$ [ml/min]', color='#595a59', fontsize=7, fontweight='bold')
+    ax.set_ylabel(r'$\mathbf{VO_2}$ [ml/min]', color='#636362', fontsize=7, fontweight='bold')
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{int(round(x)):,}".replace(",", ".")))
-    ax.tick_params(axis='y', labelcolor='#595a59', labelsize=6, width=1.2)
-    ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#d8d8d8')
+    ax.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2)
+    ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
 
-    ax2.set_ylabel('Laktatkinetik [mmol/L/min]', color='#2cb7b9', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik [mmol/L/min]', color='#2CB7C1', fontsize=7, fontweight='bold')
     ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{x:.1f}".replace(".", ",")))
-    ax2.tick_params(axis='y', labelcolor='#2cb7b9', labelsize=6, width=1.2, colors='#595a59')
+    ax2.tick_params(axis='y', labelcolor='#2CB7C1', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2 in ax2.get_yticklabels():
-        lbl_y2.set_color('#2cb7b9')
+        lbl_y2.set_color('#2CB7C1')
     
-    ax.set_xlabel('Geschwindigkeit [m/s]', color='#595a59', fontsize=7, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit [m/s]', color='#636362', fontsize=7, fontweight='bold')
     ax.set_xlim(v_start, v_plot_end)
     if len(stage_speeds_pdf) > 0:
         ax.set_xticks(stage_speeds_pdf)
         _all_1dec = all(abs(round(v, 1) - round(v, 2)) < 0.015 for v in stage_speeds_pdf)
         ax.set_xticklabels([f"{v:.1f}".replace(".", ",") if _all_1dec else f"{v:.2f}".replace(".", ",") for v in stage_speeds_pdf])
-    ax.tick_params(axis='x', labelcolor='#595a59', labelsize=6, width=1.2)
+    ax.tick_params(axis='x', labelcolor='#636362', labelsize=6, width=1.2)
     
     for s in ax.spines.values():
-        s.set_color('#595a59')
+        s.set_color('#636362')
         s.set_linewidth(1.2)
     for s in ax2.spines.values():
-        s.set_color('#595a59')
+        s.set_color('#636362')
         s.set_linewidth(1.2)
 
     for label in ax.get_xticklabels(): label.set_weight('bold')
@@ -5677,21 +5717,21 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     fig, ax = plt.subplots(figsize=(3.2, 1.85), dpi=300)
     if len(valid_lo_s3) > 0:
         x_pos_s3 = np.arange(len(valid_lo_s3))
-        ax.bar(x_pos_s3, valid_lo_s3, width=0.68, color='#2cb7b9', zorder=3)
+        ax.bar(x_pos_s3, valid_lo_s3, width=0.68, color='#2CB7C1', zorder=3)
         ax.set_xticks(x_pos_s3)
         ax.set_xticklabels(valid_speeds_s3)
         ax.set_xlim(-0.55, max(len(valid_lo_s3) - 0.45, 0.55))
     ax.set_ylim(5, 15)
     ax.set_yticks([5, 7, 9, 11, 13, 15])
-    ax.set_ylabel('Laufökonomie', color='#595a59', fontsize=6.5, fontweight='bold')
-    ax.set_xlabel('Geschwindigkeit [m/s]', color='#595a59', fontsize=6.5, fontweight='bold')
-    ax.tick_params(axis='both', labelcolor='#595a59', labelsize=5.5, width=1.2)
+    ax.set_ylabel('Laufökonomie', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit [m/s]', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.tick_params(axis='both', labelcolor='#636362', labelsize=5.5, width=1.2)
     for label in ax.get_xticklabels(): label.set_weight('bold')
     for label in ax.get_yticklabels(): label.set_weight('bold')
-    ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#d8d8d8')
+    ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
     for s in ax.spines.values():
-        s.set_color('#595a59')
+        s.set_color('#636362')
         s.set_linewidth(1.2)
     plt.tight_layout()
     with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp_eco_chart:
@@ -5742,7 +5782,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         x_max = math.ceil((max(x_vals) + 0.08) / step_10m) * step_10m
         
         widths = [max(0.02, x - x_min) for x in x_vals]
-        ax.barh(y_vals, widths, height=0.66, left=x_min, color='#2cb7b9', zorder=3)
+        ax.barh(y_vals, widths, height=0.66, left=x_min, color='#2CB7C1', zorder=3)
         
         ax.set_ylim(0.45, 4.55)
         ax.set_yticks([1, 2, 3, 4])
@@ -5766,11 +5806,11 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     for label in ax.get_xticklabels(): label.set_weight('bold'); label.set_size(5.5)
     for label in ax.get_yticklabels(): label.set_weight('bold'); label.set_size(5.5)
-    ax.set_xlabel('Marathon-Zielzeit [h:mm]', color='#595a59', fontsize=6.5, fontweight='bold')
-    ax.set_ylabel('Verbesserung Laufökonomie [%]', color='#595a59', fontsize=6.5, fontweight='bold')
-    ax.tick_params(axis='both', labelcolor='#595a59', width=1.2)
-    for s in ax.spines.values(): s.set_color('#595a59'); s.set_linewidth(1.2)
-    ax.grid(True, axis='x', linestyle='-', linewidth=0.8, color='#d8d8d8')
+    ax.set_xlabel('Marathon-Zielzeit [h:mm]', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_ylabel('Verbesserung Laufökonomie [%]', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.tick_params(axis='both', labelcolor='#636362', width=1.2)
+    for s in ax.spines.values(): s.set_color('#636362'); s.set_linewidth(1.2)
+    ax.grid(True, axis='x', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
     plt.tight_layout()
     with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp_mara_chart:
@@ -5888,8 +5928,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     # Energetik chart matching original HYCYS PDF Page 4 1:1
     fig, ax = plt.subplots(figsize=(6.0, 3.2), dpi=300)
-    ax.set_xlabel('Geschwindigkeit [m/s]', color='#595a59', fontsize=7, fontweight='bold')
-    ax.set_ylabel('Energie [kcal/h]', color='#595a59', fontsize=7, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit [m/s]', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_ylabel('Energie [kcal/h]', color='#636362', fontsize=7, fontweight='bold')
     
     v_start = float(stage_speeds_pdf[0]) if len(stage_speeds_pdf) > 0 else 2.5
     v_end = float(stage_speeds_pdf[-1]) if len(stage_speeds_pdf) > 0 else 4.5
@@ -5902,7 +5942,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax.set_xticklabels([f"{v:.1f}".replace(".", ",") if _all_1dec_e else f"{v:.2f}".replace(".", ",") for v in stage_speeds_pdf])
     
     ax2 = ax.twinx()
-    ax2.set_ylabel('Kohlenhydratverbrauch [g/h]', color='#cdb663', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydratverbrauch [g/h]', color='#CDB663', fontsize=7, fontweight='bold')
     
     if has_spiro and fatmax_speed is not None:
         vis_mask = (v_grid >= x_lo - 1e-6) & (v_grid <= x_hi + 1e-6)
@@ -5939,8 +5979,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
                 (bar_x0_fm, 0.0),
                 bar_w_fm,
                 bar_h_fm,
-                facecolor='#2cb7b9',
-                edgecolor='#595a59',
+                facecolor='#2CB7C1',
+                edgecolor='#636362',
                 linewidth=1.1,
                 alpha=0.65,
                 zorder=2,
@@ -5959,8 +5999,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
             )
 
         # Plot fat curve (left axis) and carbohydrate curve (right axis) matching original HYCYS PDF Page 4
-        ax.plot(v_vis, vis_fat, color='#2cb7b9', linewidth=2.5, zorder=4)
-        ax2.plot(v_vis, vis_carb, color='#cdb663', linewidth=2.5, linestyle='-', zorder=4)
+        ax.plot(v_vis, vis_fat, color='#2CB7C1', linewidth=2.5, zorder=4)
+        ax2.plot(v_vis, vis_carb, color='#CDB663', linewidth=2.5, linestyle='-', zorder=4)
         
         bbox_props_e = dict(boxstyle='square,pad=0.22', facecolor='white', edgecolor='none', alpha=0.92)
         x_span_e = max(x_hi - x_lo, 1e-6)
@@ -5977,7 +6017,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
             fat_lbl_v,
             fat_lbl_y,
             'Verbrauch von Fetten',
-            color='#2cb7b9',
+            color='#2CB7C1',
             fontsize=7.5,
             fontweight='bold',
             ha='center',
@@ -5994,7 +6034,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
             carb_lbl_v,
             carb_lbl_y,
             'Verbrauch von\nKohlenhydraten',
-            color='#cdb663',
+            color='#CDB663',
             fontsize=7.5,
             fontweight='bold',
             ha='center',
@@ -6009,19 +6049,19 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax2.set_yticks(np.arange(0, 401, 50))
         
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{int(round(x)):,}".replace(",", ".")))
-    ax.tick_params(axis='both', labelcolor='#595a59', labelsize=6, width=1.2)
-    ax2.set_ylabel('Kohlenhydratverbrauch [g/h]', color='#595a59', fontsize=7, fontweight='bold')
-    ax2.tick_params(axis='y', labelcolor='#595a59', labelsize=6, width=1.2, colors='#595a59')
+    ax.tick_params(axis='both', labelcolor='#636362', labelsize=6, width=1.2)
+    ax2.set_ylabel('Kohlenhydratverbrauch [g/h]', color='#636362', fontsize=7, fontweight='bold')
+    ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2_e in ax2.get_yticklabels():
-        lbl_y2_e.set_color('#595a59')
+        lbl_y2_e.set_color('#636362')
         lbl_y2_e.set_weight('bold')
     for lbl_x_e in ax.get_xticklabels():
         lbl_x_e.set_weight('bold')
     for lbl_y_e in ax.get_yticklabels():
         lbl_y_e.set_weight('bold')
-    for s in ax.spines.values(): s.set_color('#595a59'); s.set_linewidth(1.2)
-    for s in ax2.spines.values(): s.set_color('#595a59'); s.set_linewidth(1.2)
-    ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#d8d8d8')
+    for s in ax.spines.values(): s.set_color('#636362'); s.set_linewidth(1.2)
+    for s in ax2.spines.values(): s.set_color('#636362'); s.set_linewidth(1.2)
+    ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
     plt.tight_layout()
     with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp_ener_chart:
@@ -6061,19 +6101,19 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     # Background rings (Sehr gut > Gut > Zu verbessern > Schwach: 100 / 80 / 60 / 35)
     x_100 = [100 * np.cos(t) for t in angles]
     y_100 = [100 * np.sin(t) for t in angles]
-    ax.fill(x_100, y_100, color='#cdb663', edgecolor='none', zorder=1, label='Sehr gut')
+    ax.fill(x_100, y_100, color='#CDB663', edgecolor='none', zorder=1, label='Sehr gut')
     
     x_80 = [80 * np.cos(t) for t in angles]
     y_80 = [80 * np.sin(t) for t in angles]
-    ax.fill(x_80, y_80, color='#2cb7b9', edgecolor='none', zorder=2, label='Gut')
+    ax.fill(x_80, y_80, color='#2CB7C1', edgecolor='none', zorder=2, label='Gut')
     
     x_60 = [60 * np.cos(t) for t in angles]
     y_60 = [60 * np.sin(t) for t in angles]
-    ax.fill(x_60, y_60, color='#ffffff', edgecolor='none', zorder=3, label='Zu verbessern')
+    ax.fill(x_60, y_60, color='#FFFFFF', edgecolor='none', zorder=3, label='Zu verbessern')
     
     x_35 = [35 * np.cos(t) for t in angles]
     y_35 = [35 * np.sin(t) for t in angles]
-    ax.fill(x_35, y_35, color='#595a59', edgecolor='none', zorder=4, label='Schwach')
+    ax.fill(x_35, y_35, color='#636362', edgecolor='none', zorder=4, label='Schwach')
     
     # Normalize running reference values smoothly matching HYCYS Reference data
     def normalize_ref_running(val, cat):
@@ -6130,17 +6170,17 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax.plot(
             [r_ring_line * np.cos(t) for t in angles],
             [r_ring_line * np.sin(t) for t in angles],
-            color='#8c8d8c' if r_ring_line == 35 else '#b8b9b8',
+            color='#9E9898' if r_ring_line == 35 else '#9E9898',
             linestyle='-',
             linewidth=0.6,
             zorder=5,
         )
     for t in angles[:-1]:
-        ax.plot([0, 35 * np.cos(t)], [0, 35 * np.sin(t)], color='#9e9f9e', linestyle='-', linewidth=0.8, zorder=5)
-        ax.plot([35 * np.cos(t), 100 * np.cos(t)], [35 * np.sin(t), 100 * np.sin(t)], color='#595a59', linestyle='-', linewidth=0.8, zorder=5)
+        ax.plot([0, 35 * np.cos(t)], [0, 35 * np.sin(t)], color='#9E9898', linestyle='-', linewidth=0.8, zorder=5)
+        ax.plot([35 * np.cos(t), 100 * np.cos(t)], [35 * np.sin(t), 100 * np.sin(t)], color='#636362', linestyle='-', linewidth=0.8, zorder=5)
 
     # Draw outer heptagon spine boundary
-    ax.plot(x_100, y_100, color='#595a59', linewidth=1.2, zorder=8)
+    ax.plot(x_100, y_100, color='#636362', linewidth=1.2, zorder=8)
 
     # Draw athlete line (markante schwarze Linie wie im Original-HYCYS-PDF)
     x_ath = [r * np.cos(t) for r, t in zip(athlete_scores, angles)]
@@ -6172,7 +6212,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
             else:
                 y -= 1.5
                 
-        ax.text(x, y, label, fontsize=7.0, fontweight='bold', color='#595a59', ha=ha, va=va)
+        ax.text(x, y, label, fontsize=7.0, fontweight='bold', color='#636362', ha=ha, va=va)
 
     ax.axis('off')
     ax.set_xlim(-145, 145)
@@ -6180,10 +6220,10 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     
     from matplotlib.lines import Line2D
     legend_handles = [
-        Patch(facecolor='#cdb663', alpha=1.0,  label='Sehr gut'),
-        Patch(facecolor='#2cb7b9', alpha=1.0,  label='Gut'),
-        Patch(facecolor='#ffffff', edgecolor='#cccccc', alpha=1.0,  label='Zu verbessern'),
-        Patch(facecolor='#595a59', alpha=1.0,  label='Schwach'),
+        Patch(facecolor='#CDB663', alpha=1.0,  label='Sehr gut'),
+        Patch(facecolor='#2CB7C1', alpha=1.0,  label='Gut'),
+        Patch(facecolor='#FFFFFF', edgecolor='#F5F5F7', alpha=1.0,  label='Zu verbessern'),
+        Patch(facecolor='#636362', alpha=1.0,  label='Schwach'),
         Line2D([0], [0], color='#000000', lw=2.5, label='Daten Sportler'),
     ]
     legend = ax.legend(
@@ -6198,7 +6238,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         columnspacing=1.0,
     )
     for text in legend.get_texts():
-        text.set_color('#1a1a1a')
+        text.set_color('#000000')
         text.set_weight('bold')
         
     fig.patch.set_facecolor('white')
@@ -6703,7 +6743,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     with col_vm_l1:
         _lauf_ansicht_lbl = "Diagnostik-Ansicht" if st.session_state.lauf_view_mode == "🛠️ Diagnostik & Feineinstellung" else "Präsentationsansicht"
         st.markdown(
-            f"<div style='font-size:12.5px; color:#595a59; font-weight:500; padding-top:8px;'>Aktive Ansicht: <span style='color:#1a1a1a; font-weight:700;'>{_lauf_ansicht_lbl}</span></div>",
+            f"<div style='font-size:12.5px; color:#636362; font-weight:500; padding-top:8px;'>Aktive Ansicht: <span style='color:#000000; font-weight:700;'>{_lauf_ansicht_lbl}</span></div>",
             unsafe_allow_html=True,
         )
     with col_vm_l2:
@@ -6721,13 +6761,13 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     # Header-Metriken & Körperfett-Tacho
     if is_lauf_pres:
         st.markdown(f"""
-            <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2cb7b9; background-color: #f8fafa; border-radius: 4px;">
+            <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2CB7C1; background-color: #F5F5F7; border-radius: 4px;">
                 <b>Athlet:</b> {athlete_name} &nbsp;|&nbsp; <b>Test-Datum:</b> {test_date}
             </div>
             """, unsafe_allow_html=True)
     else:
         st.markdown(f"""
-            <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2cb7b9; background-color: #f8fafa; border-radius: 4px;">
+            <div style="font-size: 16px; line-height: 1.5; margin-bottom: 16px; padding: 12px 16px; border-left: 5px solid #2CB7C1; background-color: #F5F5F7; border-radius: 4px;">
                 <b>Athlet:</b> {athlete_name} &nbsp;|&nbsp; <b>Protokoll:</b> {test_type} &nbsp;|&nbsp; <b>Test-Datum:</b> {test_date} &nbsp;|&nbsp; <b>Kategorie:</b> {kategorie} &nbsp;|&nbsp; <b>Coach:</b> {coach}
             </div>
             """, unsafe_allow_html=True)
@@ -7055,7 +7095,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 except (ValueError, TypeError):
                     return str(ms_val)
 
-            st.markdown("<div style='margin-top: 4px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #1a1a1a; text-align: center;'>Anaerobe Schwelle</div>", unsafe_allow_html=True)
+            st.markdown("<div style='margin-top: 4px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #000000; text-align: center;'>Anaerobe Schwelle</div>", unsafe_allow_html=True)
             df_for_schwellen_ui = df_res.iloc[[0]] if is_lauf_pres else df_res
             schwellen_rows_fmt = []
             for _, r_s in df_for_schwellen_ui.iterrows():
@@ -7073,7 +7113,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             render_centered_html_table(df_schwellen_fmt, highlight_first_row=(not is_lauf_pres))
 
             if v_ltp1_val is not None:
-                st.markdown("<div style='margin-top: 12px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #1a1a1a; text-align: center;'>Aerobe Schwelle</div>", unsafe_allow_html=True)
+                st.markdown("<div style='margin-top: 12px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #000000; text-align: center;'>Aerobe Schwelle</div>", unsafe_allow_html=True)
                 df_ltp1_only = pd.DataFrame([{
                     "Schwelle": "LTP1",
                     "km/h": fmt_kmh(v_ltp1_val),
@@ -7095,13 +7135,13 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             # 1. Im Hintergrund Matplotlib-Graph für den PDF-Export erzeugen (immer mit LTP1, LTP2 und OBLA 4.0)
             fig, ax = plt.subplots(figsize=(8, 4))
             v_smooth = np.linspace(v_start, v_end, 200)
-            ax.plot(v_smooth, poly_func(v_smooth), color='#00a1e0', linewidth=2.0, label='Laktatkurve', zorder=2)
+            ax.plot(v_smooth, poly_func(v_smooth), color='#2CB7C1', linewidth=2.0, label='Laktatkurve', zorder=2)
             ax.plot(
                 speed,
                 lactate,
                 linestyle='None',
                 marker='o',
-                color='#1a1a1a',
+                color='#000000',
                 markersize=6.0,
                 zorder=5,
                 label='_nolegend_',
@@ -7115,7 +7155,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     ha="center",
                     va="bottom",
                     fontsize=7.5,
-                    color="#1a1a1a",
+                    color="#000000",
                     fontweight="bold",
                     bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.75),
                     zorder=6,
@@ -7125,8 +7165,8 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     v_ltp1_val,
                     lac_ltp1_val,
                     'X',
-                    color='#2cb7b9',
-                    markeredgecolor='#1d8f91',
+                    color='#2CB7C1',
+                    markeredgecolor='#2CB7C1',
                     markeredgewidth=1.4,
                     markersize=9.5,
                     zorder=6,
@@ -7140,8 +7180,8 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             for _, r in df_res_legend_order.iterrows():
                 if isinstance(r['v'], (int, float, np.number)) and pd.notna(r['v']) and pd.notna(r['Laktat']):
                     is_obla_pdf = 'OBLA' in str(r['Modell'])
-                    m_col = '#cdb663' if is_obla_pdf else '#2cb7b9'
-                    m_edge = '#9e8836' if is_obla_pdf else '#1d8f91'
+                    m_col = '#CDB663' if is_obla_pdf else '#2CB7C1'
+                    m_edge = '#CDB663' if is_obla_pdf else '#2CB7C1'
                     leg_lbl_pdf = 'OBLA 4.0' if is_obla_pdf else str(r['Modell'])
                     ax.plot(
                         float(r['v']),
@@ -7164,9 +7204,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     linestyle='--',
                     linewidth=1.8,
                     marker='o',
-                    color='#d9534f',
-                    markerfacecolor='#1a1a1a',
-                    markeredgecolor='#1a1a1a',
+                    color='#FFB938',
+                    markerfacecolor='#000000',
+                    markeredgecolor='#000000',
                     markersize=5.8,
                     zorder=4,
                     label='_nolegend_',
@@ -7180,7 +7220,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         ha="center",
                         va="bottom",
                         fontsize=7.5,
-                        color="#1a1a1a",
+                        color="#000000",
                         fontweight="bold",
                         bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.75),
                         zorder=6,
@@ -7189,8 +7229,8 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 max_hr_plot = float(np.max(hr_valid_vals))
                 ax_hr.set_ylim(bottom=max(40.0, min_hr_plot - 18.0), top=max_hr_plot + 20.0)
                 ax_hr.yaxis.set_major_locator(MaxNLocator(integer=True))
-                ax_hr.set_ylabel("Herzfrequenz (S/min)", color="#d9534f")
-                ax_hr.tick_params(axis='y', labelcolor="#d9534f")
+                ax_hr.set_ylabel("Herzfrequenz (S/min)", color="#FFB938")
+                ax_hr.tick_params(axis='y', labelcolor="#FFB938")
 
             max_lac_plot = max(list(lactate) + [float(poly_func(v_end))]) if len(lactate) > 0 else 10.0
             ax.set_ylim(bottom=0.0, top=max_lac_plot * 1.16)
@@ -7211,7 +7251,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     x=v_smooth,
                     y=poly_func(v_smooth),
                     mode="lines",
-                    line=dict(color="#00a1e0", width=2.8),
+                    line=dict(color="#2CB7C1", width=2.8),
                     name="Laktatkurve",
                     hovertemplate="Pace: %{x:.2f}<br>Laktat: %{y:.2f} mmol/l<extra></extra>",
                 )
@@ -7221,10 +7261,10 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     x=speed,
                     y=lactate,
                     mode="markers+text",
-                    marker=dict(symbol="circle", size=8.5, color="#1a1a1a", line=dict(width=1.2, color="#1a1a1a")),
+                    marker=dict(symbol="circle", size=8.5, color="#000000", line=dict(width=1.2, color="#000000")),
                     text=[f"{yl:.2f}".replace(".", ",") for yl in lactate],
                     textposition="top center",
-                    textfont=dict(size=10, color="#1a1a1a", family="Arial"),
+                    textfont=dict(size=10, color="#000000", family="Sora"),
                     customdata=[format_pace_mmss(float(v)) for v in speed],
                     hovertemplate="Stufe: %{customdata} min/km<br>Laktat: %{y:.2f} mmol/l<extra></extra>",
                     name="Messwerte (Laktat)",
@@ -7237,11 +7277,11 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=speed_hr_valid,
                         y=hr_valid_vals,
                         mode="lines+markers+text",
-                        line=dict(color="#d9534f", width=2.2, dash="dot"),
-                        marker=dict(symbol="circle", size=8.5, color="#1a1a1a", line=dict(width=1.2, color="#1a1a1a")),
+                        line=dict(color="#FFB938", width=2.2, dash="dot"),
+                        marker=dict(symbol="circle", size=8.5, color="#000000", line=dict(width=1.2, color="#000000")),
                         text=[f"{int(round(float(yh)))}" for yh in hr_valid_vals],
                         textposition="top center",
-                        textfont=dict(size=10, color="#1a1a1a", family="Arial"),
+                        textfont=dict(size=10, color="#000000", family="Sora"),
                         customdata=[format_pace_mmss(float(v)) for v in speed_hr_valid],
                         hovertemplate="Stufe: %{customdata} min/km<br>HF: %{y:.0f} S/min<extra></extra>",
                         name="Herzfrequenz [S/min]",
@@ -7255,7 +7295,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=[v_ltp1_val],
                         y=[lac_ltp1_val],
                         mode="markers",
-                        marker=dict(symbol="x", size=13, color="#2cb7b9", line=dict(width=2.5, color="#1d8f91")),
+                        marker=dict(symbol="x", size=13, color="#2CB7C1", line=dict(width=2.5, color="#2CB7C1")),
                         name="LTP1",
                         customdata=[format_pace_mmss(v_ltp1_val)],
                         hovertemplate="LTP1: %{customdata} min/km<br>Laktat: %{y:.2f} mmol/l<extra></extra>",
@@ -7264,8 +7304,8 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             for _, r in df_res_legend_order.iterrows():
                 if isinstance(r["v"], (int, float, np.number)) and pd.notna(r["v"]) and pd.notna(r["Laktat"]):
                     is_obla = "OBLA" in str(r["Modell"])
-                    m_color = "#cdb663" if is_obla else "#2cb7b9"
-                    m_line_color = "#9e8836" if is_obla else "#1d8f91"
+                    m_color = "#CDB663" if is_obla else "#2CB7C1"
+                    m_line_color = "#CDB663" if is_obla else "#2CB7C1"
                     leg_lbl_ui = "OBLA 4.0" if is_obla else f"{r['Modell']}"
                     fig_lak_ui.add_trace(
                         go.Scatter(
@@ -7284,13 +7324,13 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     tickmode="array" if len(stage_tickvals) > 0 else "auto",
                     tickvals=stage_tickvals if len(stage_tickvals) > 0 else None,
                     ticktext=stage_ticktext if len(stage_tickvals) > 0 else None,
-                    gridcolor="#e6e6e6",
+                    gridcolor="#F5F5F7",
                 ),
                 yaxis=dict(
                     title="Laktat [mmol/l]",
                     range=[0.0, max_lac_plot * 1.18],
                     tickformat=".0f",
-                    gridcolor="#e6e6e6",
+                    gridcolor="#F5F5F7",
                 ),
                 legend=dict(
                     orientation="v",
@@ -7299,20 +7339,20 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     y=0.98,
                     yanchor="top",
                     bgcolor="rgba(255,255,255,0.88)",
-                    bordercolor="#e0e0e0",
+                    bordercolor="#F5F5F7",
                     borderwidth=1,
                     font=dict(size=9.5),
                 ),
                 height=460,
                 margin=dict(l=55, r=55 if len(hr_valid_vals) > 0 else 30, t=25, b=45),
-                plot_bgcolor="#f9f9f9",
+                plot_bgcolor="#F5F5F7",
             )
             if len(hr_valid_vals) > 0:
                 min_hr_ui = float(np.min(hr_valid_vals))
                 max_hr_ui = float(np.max(hr_valid_vals))
                 layout_lak_kwargs["yaxis2"] = dict(
-                    title=dict(text="Herzfrequenz [S/min]", font=dict(color="#d9534f")),
-                    tickfont=dict(color="#d9534f"),
+                    title=dict(text="Herzfrequenz [S/min]", font=dict(color="#FFB938")),
+                    tickfont=dict(color="#FFB938"),
                     tickformat=".0f",
                     overlaying="y",
                     side="right",
@@ -7507,32 +7547,32 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             _fat_l_str = f"{fat_g_at_match_lauf:.1f}".replace(".", ",")
             st.markdown(
                 f"""
-                <div style="border:1px solid #e0e8e8; border-left:5px solid #cdb663; border-radius:6px; padding:14px 16px; background-color:#ffffff; margin-top:6px;">
-                    <div style="font-size:12.5px; font-weight:700; color:#1a1a1a; text-transform:uppercase; margin-bottom:10px;">
+                <div style="border:1px solid #F5F5F7; border-left:5px solid #CDB663; border-radius:6px; padding:14px 16px; background-color:#FFFFFF; margin-top:6px;">
+                    <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase; margin-bottom:10px;">
                         ⚡ KH-Match bei {int(round(kh_intake_lauf))} g KH/h Zufuhr (Version 1 - HYCYS Berechnung (Mader))
                     </div>
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; text-align:center;">
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">KH-Match Pace</div>
-                            <div style="font-size:20px; font-weight:800; color:#1a1a1a;">{pace_khm_lauf_str} min/km</div>
-                            <div style="font-size:11px; color:#595a59;">({kmh_khm_lauf_str} km/h | {ms_khm_lauf_str} m/s)</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">KH-Match Pace</div>
+                            <div style="font-size:20px; font-weight:800; color:#000000;">{pace_khm_lauf_str} min/km</div>
+                            <div style="font-size:11px; color:#636362;">({kmh_khm_lauf_str} km/h | {ms_khm_lauf_str} m/s)</div>
                         </div>
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">HF @ KH-Match</div>
-                            <div style="font-size:20px; font-weight:800; color:#d9534f;">{hf_khm_lauf_str}</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">HF @ KH-Match</div>
+                            <div style="font-size:20px; font-weight:800; color:#FFB938;">{hf_khm_lauf_str}</div>
                         </div>
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">KH-Verbrauch</div>
-                            <div style="font-size:20px; font-weight:800; color:#cdb663;">{int(round(kh_at_match_lauf))} g/h</div>
-                            <div style="font-size:11px; color:#595a59;">= Input ({int(round(kh_intake_lauf))} g/h)</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">KH-Verbrauch</div>
+                            <div style="font-size:20px; font-weight:800; color:#CDB663;">{int(round(kh_at_match_lauf))} g/h</div>
+                            <div style="font-size:11px; color:#636362;">= Input ({int(round(kh_intake_lauf))} g/h)</div>
                         </div>
-                        <div style="background:#f8fafa; padding:10px 8px; border-radius:5px; border:1px solid #edf2f2;">
-                            <div style="font-size:11px; color:#595a59; font-weight:600;">Fett & Gesamtenergie</div>
-                            <div style="font-size:17px; font-weight:800; color:#2cb7b9;">{_fat_l_str} g/h Fett</div>
-                            <div style="font-size:11px; color:#595a59;">({int(round(ee_at_match_lauf))} kcal/h gesamt)</div>
+                        <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
+                            <div style="font-size:11px; color:#636362; font-weight:600;">Fett & Gesamtenergie</div>
+                            <div style="font-size:17px; font-weight:800; color:#2CB7C1;">{_fat_l_str} g/h Fett</div>
+                            <div style="font-size:11px; color:#636362;">({int(round(ee_at_match_lauf))} kcal/h gesamt)</div>
                         </div>
                     </div>
-                    <div style="margin-top:10px; font-size:13px; color:#1a1a1a; line-height:1.45;">
+                    <div style="margin-top:10px; font-size:13px; color:#000000; line-height:1.45;">
                         Bei <b>{int(round(kh_intake_lauf))} g KH/h</b> kannst du <b>{pace_khm_lauf_str} min/km ({kmh_khm_lauf_str} km/h)</b> laufen – dein Kohlenhydratverbrauch ist genauso groß wie dein Input.
                     </div>
                 </div>
@@ -7553,25 +7593,25 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 _v2_fat_l_str = f"{galibier_lauf['fat_g_at_match']:.1f}".replace(".", ",")
                 st.markdown(
                     f"""
-                    <div style="border:1px solid #e0e8e8; border-left:5px solid #1f7a8c; border-radius:6px; padding:10px 14px; background-color:#f8fbfb; margin-top:8px; font-size:12.5px; color:#1a1a1a;">
-                        <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#1f7a8c;">
+                    <div style="border:1px solid #F5F5F7; border-left:5px solid #4497C7; border-radius:6px; padding:10px 14px; background-color:#F5F5F7; margin-top:8px; font-size:12.5px; color:#000000;">
+                        <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#4497C7;">
                             Version 2 - Galibier (AI Diagnostics)
                         </div>
                         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; text-align:center;">
-                            <div style="background:#ffffff; padding:6px; border-radius:4px; border:1px solid #e6ecec;">
-                                <div style="font-size:10.5px; color:#595a59;">KH-Match (V2)</div>
+                            <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
+                                <div style="font-size:10.5px; color:#636362;">KH-Match (V2)</div>
                                 <div style="font-size:15px; font-weight:800;">{_v2_pace_khm} min/km ({_v2_kmh_khm} km/h)</div>
-                                <div style="font-size:10.5px; color:#d9534f; font-weight:700;">HF: {_v2_hf_khm} | {_v2_fat_l_str} g/h Fett</div>
+                                <div style="font-size:10.5px; color:#FFB938; font-weight:700;">HF: {_v2_hf_khm} | {_v2_fat_l_str} g/h Fett</div>
                             </div>
-                            <div style="background:#ffffff; padding:6px; border-radius:4px; border:1px solid #e6ecec;">
-                                <div style="font-size:10.5px; color:#595a59;">Fatmax (V2 vs. V1)</div>
-                                <div style="font-size:15px; font-weight:800; color:#1f7a8c;">{_v2_pace_fm} min/km</div>
-                                <div style="font-size:10.5px; color:#595a59;">V1: {_v1_pace_fm} min/km</div>
+                            <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
+                                <div style="font-size:10.5px; color:#636362;">Fatmax (V2 vs. V1)</div>
+                                <div style="font-size:15px; font-weight:800; color:#4497C7;">{_v2_pace_fm} min/km</div>
+                                <div style="font-size:10.5px; color:#636362;">V1: {_v1_pace_fm} min/km</div>
                             </div>
-                            <div style="background:#ffffff; padding:6px; border-radius:4px; border:1px solid #e6ecec;">
-                                <div style="font-size:10.5px; color:#595a59;">MLSS / ANS (V2 vs. V1)</div>
+                            <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
+                                <div style="font-size:10.5px; color:#636362;">MLSS / ANS (V2 vs. V1)</div>
                                 <div style="font-size:15px; font-weight:800;">{_v2_pace_mlss} min/km</div>
-                                <div style="font-size:10.5px; color:#595a59;">V1: {ans_pace_str} min/km</div>
+                                <div style="font-size:10.5px; color:#636362;">V1: {ans_pace_str} min/km</div>
                             </div>
                         </div>
                     </div>
@@ -7615,7 +7655,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     x=v_vis_e,
                     y=ee_vis_e,
                     mode="lines",
-                    line=dict(color="#595a59", width=3),
+                    line=dict(color="#636362", width=3),
                     name="Gesamtenergieverbrauch [kcal/h]",
                     customdata=custom_hover_e,
                     hovertemplate=(
@@ -7635,7 +7675,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     x=v_vis_e,
                     y=fat_kcal_vis_e,
                     mode="lines",
-                    line=dict(color="#2cb7b9", width=3),
+                    line=dict(color="#2CB7C1", width=3),
                     name="Fett: Version 1 - HYCYS Berechnung (Mader) [kcal/h]",
                     hoverinfo="skip",
                     yaxis="y",
@@ -7648,7 +7688,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     x=v_vis_e,
                     y=kh_g_vis_e,
                     mode="lines",
-                    line=dict(color="#cdb663", width=3),
+                    line=dict(color="#CDB663", width=3),
                     name="KH: Version 1 - HYCYS Berechnung (Mader) [g/h]",
                     hoverinfo="skip",
                     yaxis="y2",
@@ -7674,7 +7714,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=np.concatenate([v_vis_e, v_vis_e[::-1]]),
                             y=np.concatenate([_v2_fat_hi_vis, _v2_fat_lo_vis[::-1]]),
                             fill="toself",
-                            fillcolor="rgba(31, 122, 140, 0.13)",
+                            fillcolor="rgba(68, 151, 199, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
                             name="Fett Spannweite: Version 2 - Galibier (AI Diagnostics)",
@@ -7686,7 +7726,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=np.concatenate([v_vis_e, v_vis_e[::-1]]),
                             y=np.concatenate([_v2_kh_hi_vis, _v2_kh_lo_vis[::-1]]),
                             fill="toself",
-                            fillcolor="rgba(184, 134, 11, 0.13)",
+                            fillcolor="rgba(205, 182, 99, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
                             name="KH Spannweite: Version 2 - Galibier (AI Diagnostics)",
@@ -7707,7 +7747,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=v_vis_e,
                         y=_v2_fat_vis,
                         mode="lines",
-                        line=dict(color="#0d5c75", width=3, dash="dot"),
+                        line=dict(color="#4497C7", width=3, dash="dot"),
                         name="Fett: Version 2 - Galibier (AI Diagnostics) [kcal/h]",
                         customdata=_v2_lauf_hover,
                         hovertemplate="Fett (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
@@ -7719,7 +7759,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=v_vis_e,
                         y=_v2_kh_g_vis,
                         mode="lines",
-                        line=dict(color="#b8860b", width=3, dash="dot"),
+                        line=dict(color="#FFB938", width=3, dash="dot"),
                         name="KH: Version 2 - Galibier (AI Diagnostics) [g/h]",
                         customdata=_v2_lauf_hover,
                         hovertemplate="KH (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
@@ -7767,7 +7807,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=_sp_v_smooth,
                             y=_sp_f_smooth,
                             mode="lines",
-                            line=dict(color="#11696b", width=3, dash="dash"),
+                            line=dict(color="#2CB7C1", width=3, dash="dash"),
                             name="Fett: Version 3 - Gemessen Spiro [kcal/h]",
                             customdata=_sp_custom_smooth,
                             hovertemplate="Fett (Version 3 - Gemessen Spiro): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h)<extra></extra>",
@@ -7779,7 +7819,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=_sp_v_unique,
                             y=_sp_f_unique,
                             mode="markers",
-                            marker=dict(symbol="circle", size=8, color="#11696b", line=dict(width=1.5, color="#ffffff")),
+                            marker=dict(symbol="circle", size=8, color="#2CB7C1", line=dict(width=1.5, color="#FFFFFF")),
                             name="Fett Stufenwert (Version 3 - Gemessen Spiro)",
                             customdata=_sp_custom_pts,
                             hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>Fett (Version 3 - Gemessen Spiro): <b>%{customdata[2]} g/h</b> (%{customdata[3]} kcal/h)<extra></extra>",
@@ -7794,7 +7834,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=_sp_v_smooth,
                             y=_sp_k_smooth,
                             mode="lines",
-                            line=dict(color="#8c7322", width=3, dash="dash"),
+                            line=dict(color="#CDB663", width=3, dash="dash"),
                             name="KH: Version 3 - Gemessen Spiro [g/h]",
                             customdata=_sp_custom_smooth,
                             hovertemplate="KH (Version 3 - Gemessen Spiro): <b>%{customdata[2]} g/h KH</b> (%{customdata[3]} kcal/h)<extra></extra>",
@@ -7806,7 +7846,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=_sp_v_unique,
                             y=_sp_k_unique,
                             mode="markers",
-                            marker=dict(symbol="circle", size=8, color="#8c7322", line=dict(width=1.5, color="#ffffff")),
+                            marker=dict(symbol="circle", size=8, color="#CDB663", line=dict(width=1.5, color="#FFFFFF")),
                             name="KH Stufenwert (Version 3 - Gemessen Spiro)",
                             customdata=_sp_custom_pts,
                             hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>KH (Version 3 - Gemessen Spiro): <b>%{customdata[4]} g/h</b> (%{customdata[5]} kcal/h)<extra></extra>",
@@ -7823,7 +7863,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 fig_stoff.add_vrect(
                     x0=_fm_x0_l,
                     x1=_fm_x1_l,
-                    fillcolor="rgba(44, 183, 185, 0.20)",
+                    fillcolor="rgba(44, 183, 193, 0.20)",
                     line_width=0,
                     layer="below",
                 )
@@ -7836,14 +7876,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     showarrow=False,
                     xanchor="center",
                     yanchor="top",
-                    font=dict(size=14, color="#1d8f91", family="Arial"),
+                    font=dict(size=14, color="#2CB7C1", family="Sora"),
                 )
 
             if float(v_vis_e[0]) <= v_kh_match_lauf <= float(v_vis_e[-1]):
                 fig_stoff.add_vline(
                     x=v_kh_match_lauf,
                     line_dash="dot",
-                    line_color="#cdb663",
+                    line_color="#CDB663",
                     line_width=2.5,
                 )
                 fig_stoff.add_annotation(
@@ -7856,14 +7896,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     xanchor="left",
                     yanchor="bottom",
                     xshift=6,
-                    font=dict(size=14, color="#9e8836", family="Arial"),
+                    font=dict(size=14, color="#CDB663", family="Sora"),
                 )
 
             if float(v_vis_e[0]) <= v_ans <= float(v_vis_e[-1]):
                 fig_stoff.add_vline(
                     x=v_ans,
                     line_dash="dash",
-                    line_color="#595a59",
+                    line_color="#636362",
                 )
                 fig_stoff.add_annotation(
                     x=v_ans,
@@ -7875,7 +7915,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     xanchor="left",
                     yanchor="top",
                     xshift=6,
-                    font=dict(size=13, color="#595a59", family="Arial"),
+                    font=dict(size=13, color="#636362", family="Sora"),
                 )
 
             # X-Achse mit Pace (min/km) Ticks beschriften, ohne km/h
@@ -7896,18 +7936,18 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     range=[float(v_vis_e[0]), float(v_vis_e[-1])],
                     tickvals=list(tick_v_vals),
                     ticktext=tick_v_texts,
-                    gridcolor="#e6e6e6",
+                    gridcolor="#F5F5F7",
                 ),
                 yaxis=dict(
-                    title=dict(text="Energie [kcal/h]", font=dict(color="#595a59")),
-                    tickfont=dict(color="#595a59"),
+                    title=dict(text="Energie [kcal/h]", font=dict(color="#636362")),
+                    tickfont=dict(color="#636362"),
                     tickformat=".0f",
                     range=[0.0, max_ee_y],
-                    gridcolor="#e6e6e6",
+                    gridcolor="#F5F5F7",
                 ),
                 yaxis2=dict(
-                    title=dict(text="Kohlenhydratverbrauch [g/h]", font=dict(color="#cdb663")),
-                    tickfont=dict(color="#cdb663"),
+                    title=dict(text="Kohlenhydratverbrauch [g/h]", font=dict(color="#CDB663")),
+                    tickfont=dict(color="#CDB663"),
                     tickformat=".0f",
                     range=[0.0, max_kh_y],
                     overlaying="y",
@@ -7924,7 +7964,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 ),
                 height=530,
                 margin=dict(l=55, r=55, t=55, b=50),
-                plot_bgcolor="#f9f9f9",
+                plot_bgcolor="#F5F5F7",
             )
             st.plotly_chart(fig_stoff, use_container_width=True)
     except Exception:
@@ -8138,25 +8178,25 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
                 st.markdown(
                     f"""
-                    <div style="margin-top: 10px; background: #f8fafa; border: 1px solid #d5ecec; border-left: 4px solid #cdb663; border-radius: 6px; padding: 10px 14px;">
-                        <div style="font-size: 12px; font-weight: 700; color: #1a1a1a; text-transform: uppercase; margin-bottom: 6px;">
+                    <div style="margin-top: 10px; background: #F5F5F7; border: 1px solid #F5F5F7; border-left: 4px solid #CDB663; border-radius: 6px; padding: 10px 14px;">
+                        <div style="font-size: 12px; font-weight: 700; color: #000000; text-transform: uppercase; margin-bottom: 6px;">
                             Praxis-Effekt bei {abs(re_pot_pct)} % besserer Laufökonomie
                         </div>
                         <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; text-align: center;">
-                            <div style="background: #ffffff; border: 1px solid #e6e6e6; border-radius: 5px; padding: 6px;">
-                                <div style="font-size: 11px; color: #595a59;">Marathon-Prognose</div>
-                                <div style="font-size: 15px; font-weight: 800; color: #2cb7b9;">{mara_pace_pot_str} min/km ({mara_time_pot_str} h)</div>
-                                <div style="font-size: 10.5px; color: #777;">{mara_sub_str}</div>
+                            <div style="background: #FFFFFF; border: 1px solid #F5F5F7; border-radius: 5px; padding: 6px;">
+                                <div style="font-size: 11px; color: #636362;">Marathon-Prognose</div>
+                                <div style="font-size: 15px; font-weight: 800; color: #2CB7C1;">{mara_pace_pot_str} min/km ({mara_time_pot_str} h)</div>
+                                <div style="font-size: 10.5px; color: #9E9898;">{mara_sub_str}</div>
                             </div>
-                            <div style="background: #ffffff; border: 1px solid #e6e6e6; border-radius: 5px; padding: 6px;">
-                                <div style="font-size: 11px; color: #595a59;">Ersparnis Marathon</div>
-                                <div style="font-size: 15px; font-weight: 800; color: #cdb663;">-{int(round(kcal_saved_marathon))} kcal</div>
-                                <div style="font-size: 10.5px; color: #777;">≈ {int(round(kh_saved_marathon_g))} g Kohlenhydrate</div>
+                            <div style="background: #FFFFFF; border: 1px solid #F5F5F7; border-radius: 5px; padding: 6px;">
+                                <div style="font-size: 11px; color: #636362;">Ersparnis Marathon</div>
+                                <div style="font-size: 15px; font-weight: 800; color: #CDB663;">-{int(round(kcal_saved_marathon))} kcal</div>
+                                <div style="font-size: 10.5px; color: #9E9898;">≈ {int(round(kh_saved_marathon_g))} g Kohlenhydrate</div>
                             </div>
-                            <div style="background: #ffffff; border: 1px solid #e6e6e6; border-radius: 5px; padding: 6px;">
-                                <div style="font-size: 11px; color: #595a59;">ANS-Pace Gewinn</div>
-                                <div style="font-size: 15px; font-weight: 800; color: #1b8a5a;">-{sec_gain_str} Sek./km</div>
-                                <div style="font-size: 10.5px; color: #777;">{format_pace_mmss(v_ans_re_pot)} statt {ans_pace_str} min/km</div>
+                            <div style="background: #FFFFFF; border: 1px solid #F5F5F7; border-radius: 5px; padding: 6px;">
+                                <div style="font-size: 11px; color: #636362;">ANS-Pace Gewinn</div>
+                                <div style="font-size: 15px; font-weight: 800; color: #64A869;">-{sec_gain_str} Sek./km</div>
+                                <div style="font-size: 10.5px; color: #9E9898;">{format_pace_mmss(v_ans_re_pot)} statt {ans_pace_str} min/km</div>
                             </div>
                         </div>
                     </div>
@@ -8192,10 +8232,10 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=x_labels,
                         y=re_ist_vals,
                         name="Ist-Verbrauch [L/km]",
-                        marker=dict(color="#2cb7b9", line=dict(color="#1d8f91", width=1)),
+                        marker=dict(color="#2CB7C1", line=dict(color="#2CB7C1", width=1)),
                         text=[f"{v:.2f} L/km".replace(".", ",") for v in re_ist_vals],
                         textposition="outside",
-                        textfont=dict(size=11, color="#1a1a1a", family="Arial"),
+                        textfont=dict(size=11, color="#000000", family="Sora"),
                     )
                 )
                 if re_pot_pct < 0:
@@ -8204,13 +8244,13 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             x=x_labels,
                             y=re_pot_vals,
                             name=f"Potenzial ({re_pot_pct} %) [L/km]",
-                            marker=dict(color="#cdb663", line=dict(color="#a69043", width=1)),
+                            marker=dict(color="#CDB663", line=dict(color="#CDB663", width=1)),
                             text=[
                                 f"<b>{pv:.2f}</b><br><span style='font-size:10px;'>({dv:+.2f})</span>".replace(".", ",")
                                 for pv, dv in zip(re_pot_vals, re_diff_vals)
                             ],
                             textposition="outside",
-                            textfont=dict(size=11, color="#6b5c22", family="Arial"),
+                            textfont=dict(size=11, color="#CDB663", family="Sora"),
                         )
                     )
 
@@ -8219,14 +8259,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 fig_lauf.update_layout(
                     title=dict(
                         text="<b>Sauerstoffverbrauch pro Kilometer: Ist vs. Potenzial (RE [L/km])</b>",
-                        font=dict(size=13.5, color="#1a1a1a"),
+                        font=dict(size=13.5, color="#000000"),
                     ),
                     barmode="group",
                     bargap=0.25,
                     bargroupgap=0.10,
                     xaxis=dict(title="Pace [min/km]"),
                     yaxis=dict(
-                        title=dict(text="RE [L O₂ / km]", font=dict(color="#1a1a1a")),
+                        title=dict(text="RE [L O₂ / km]", font=dict(color="#000000")),
                         range=[min_bar_y, max_bar_y * 1.18],
                         gridcolor="rgba(0,0,0,0.08)",
                     ),
@@ -8239,7 +8279,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     ),
                     height=395,
                     margin=dict(l=55, r=25, t=65, b=45),
-                    plot_bgcolor="#f9f9f9",
+                    plot_bgcolor="#F5F5F7",
                 )
                 st.plotly_chart(fig_lauf, use_container_width=True)
 
@@ -8271,7 +8311,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         y0=0,
                         x1=e_t,
                         y1=1,
-                        fillcolor="#00a1e0",
+                        fillcolor="#2CB7C1",
                         opacity=0.3,
                         layer="below",
                         line_width=0,
@@ -8283,7 +8323,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     shapes=shapes,
                     height=350,
                     margin=dict(l=60, r=60, t=20, b=50),
-                    plot_bgcolor='#f9f9f9',
+                    plot_bgcolor='#F5F5F7',
                     showlegend=False
                 )
                 st.plotly_chart(fig2, use_container_width=True)
