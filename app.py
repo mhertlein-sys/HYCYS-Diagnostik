@@ -2545,8 +2545,8 @@ elif sportart == "Radsport":
 
     # 0. File Uploaders placed at the very top of the sidebar (mit In-Memory-Cache für Sportart-Wechsel)
     uploaded_sprint_raw = st.sidebar.file_uploader(
-        "Sprintdatei hochladen (.xlsx, .srm, .fit)", 
-        type=["xlsx", "srm", "fit"], 
+        "Sprintdatei hochladen (.srm)", 
+        type=["srm"], 
         key="sprint_file_key"
     )
     if uploaded_sprint_raw is not None:
@@ -2556,8 +2556,8 @@ elif sportart == "Radsport":
         st.sidebar.caption(f"✅ Sprintdatei aktiv: `{uploaded_sprint.name}`")
 
     uploaded_spiro_raw = st.sidebar.file_uploader(
-        "Spirodatei VO2max Rampe (10s) hochladen (.xlsx, .csv)", 
-        type=["xlsx", "csv"], 
+        "Spirodatei VO2max Rampe (10s) hochladen (.xlsx)", 
+        type=["xlsx"], 
         key="spiro_rampe_key"
     )
     if uploaded_spiro_raw is not None:
@@ -2567,7 +2567,7 @@ elif sportart == "Radsport":
         st.sidebar.caption(f"✅ Spirodatei aktiv: `{uploaded_spiro.name}`")
 
     uploaded_fit_raw = st.sidebar.file_uploader(
-        "VO2max Rampe (.fit) hochladen", 
+        "VO2max Rampe hochladen (.fit)", 
         type=["fit"], 
         key="fit_rampe_key"
     )
@@ -2578,7 +2578,7 @@ elif sportart == "Radsport":
         st.sidebar.caption(f"✅ .fit-Datei aktiv: `{uploaded_fit.name}`")
 
     st.sidebar.caption(
-        "Original SRM-Ergometer Datei (.srm), Garmin/SRM Export (.fit) oder Sprint-Excel-Datei (.xlsx) hochladen. "
+        "Original SRM-Ergometer Datei (.srm), Spirodatei (.xlsx) und VO2max Rampe (.fit) hochladen. "
         "Power [W], Zeit und Trittfrequenz werden automatisch ausgelesen."
     )
 
@@ -4256,7 +4256,7 @@ test_types = [
 ]
 
 # 1. Upload (Spiro file mit In-Memory-Cache für Sportart-Wechsel)
-uploaded_file_raw = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx oder .csv)", type=["xlsx", "csv"], key="uploaded_file_key")
+uploaded_file_raw = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx)", type=["xlsx"], key="uploaded_file_key")
 if uploaded_file_raw is not None:
     st.session_state["cached_lauf_spiro_file"] = CachedUploadedFile(uploaded_file_raw.getvalue(), uploaded_file_raw.name)
 uploaded_file = uploaded_file_raw or st.session_state.get("cached_lauf_spiro_file")
@@ -4269,7 +4269,7 @@ separate_ramp = st.sidebar.checkbox("Stufe und Rampe getrennt", key="separate_ra
 st.session_state["saved_separate_ramp_lauf"] = separate_ramp
 uploaded_ramp = None
 if separate_ramp:
-    uploaded_ramp_raw = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx oder .csv)", type=["xlsx", "csv"], key="uploaded_ramp_key")
+    uploaded_ramp_raw = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx)", type=["xlsx"], key="uploaded_ramp_key")
     if uploaded_ramp_raw is not None:
         st.session_state["cached_lauf_ramp_file"] = CachedUploadedFile(uploaded_ramp_raw.getvalue(), uploaded_ramp_raw.name)
     uploaded_ramp = uploaded_ramp_raw or st.session_state.get("cached_lauf_ramp_file")
