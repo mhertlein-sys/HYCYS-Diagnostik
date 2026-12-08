@@ -245,7 +245,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     draw_text_centered(57.12 + 225.8 / 2.0, 262.56, "Anaerober Stoffwechsel - maximale Laktatbildungsrate",
                       size=8.2, font_style='B', color=c_white)
 
-    draw_gold_bar(113.18, 282.86, 112.94, 12.24, [("VLamax", f"{vlamax:.2f} mmol/L/s".replace('.', ','))])
+    draw_gold_bar(113.18, 282.86, 112.94, 12.24, [("VLamax", f"{vlamax:.2f} mmol/l/s".replace('.', ','))])
 
     # --- VO2max Section ---
     draw_rect(57.12, 315.15, 451.44, 10.46, fill_color=c_teal)
@@ -277,7 +277,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     plt.rcParams["mathtext.default"] = "bf"
 
-    # X-Achse etwas weiter laufen lassen als die goldene Kurve (Laktatproduktion -> 5,0 mmol/L/min), z. B. bei Ina bis 250 W
+    # X-Achse etwas weiter laufen lassen als die goldene Kurve (Laktatproduktion -> 5,0 mmol/l/min), z. B. bei Ina bis 250 W
     try:
         _df_vlass_ok = df_sim.dropna(subset=['vlass'])
         _df_under_5 = _df_vlass_ok[_df_vlass_ok['vlass'] <= 5.0]
@@ -305,7 +305,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ax2 = ax.twinx()
     ax2.plot(df_sim['power'], df_sim['vlass'],    color='#CDB663', linewidth=2.5, label='Laktatproduktion')
     ax2.plot(df_sim['power'], df_sim['vlaoxmax'], color='#2CB7C1', linewidth=2.5, label='Laktatabbau')
-    ax2.set_ylabel('Laktatkinetik [mmol/L/min]', color='#2CB7C1', fontsize=7.5, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik [mmol/l/min]', color='#2CB7C1', fontsize=7.5, fontweight='bold')
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, 5.0)
     ax2.set_yticks(np.arange(0, 5.1, 0.5))
@@ -648,7 +648,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 'ANS abs. [W]':             (235.0, 35.0,  False),
                 'Fettanteil [%]':           (15.0,  3.0,   True),
                 'VO2max [ml/min/kg]':       (54.0,  5.5,   False),
-                'VLamax [mmol/L/s]':        (0.60,  0.14,  True),
+                'VLamax [mmol/l/s]':        (0.60,  0.14,  True),
                 'KH-Match [W/kg]':          (2.40,  0.45,  False),
                 'Maximale Leistung [W/kg]': (11.0,  2.5,   False),
                 'Fatmax [W/kg]':            (2.25,  0.40,  False),
@@ -658,7 +658,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 'ANS abs. [W]':             (295.0, 45.0,  False),
                 'Fettanteil [%]':           (13.5,  3.0,   True),
                 'VO2max [ml/min/kg]':       (62.0,  6.0,   False),
-                'VLamax [mmol/L/s]':        (0.52,  0.14,  True),
+                'VLamax [mmol/l/s]':        (0.52,  0.14,  True),
                 'KH-Match [W/kg]':          (3.00,  0.50,  False),
                 'Maximale Leistung [W/kg]': (13.0,  2.5,   False),
                 'Fatmax [W/kg]':            (2.75,  0.45,  False),
@@ -668,7 +668,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 'ANS abs. [W]':             (345.0, 45.0,  False),
                 'Fettanteil [%]':           (11.0,  2.5,   True),
                 'VO2max [ml/min/kg]':       (68.0,  5.5,   False),
-                'VLamax [mmol/L/s]':        (0.45,  0.12,  True),
+                'VLamax [mmol/l/s]':        (0.45,  0.12,  True),
                 'KH-Match [W/kg]':          (3.60,  0.55,  False),
                 'Maximale Leistung [W/kg]': (15.5,  2.5,   False),
                 'Fatmax [W/kg]':            (3.35,  0.50,  False),
@@ -680,7 +680,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 'ANS abs. [W]':             (150.0, 30.0,  False),
                 'Fettanteil [%]':           (20.0,  3.0,   True),
                 'VO2max [ml/min/kg]':       (42.0,  5.0,   False),
-                'VLamax [mmol/L/s]':        (0.60,  0.14,  True),
+                'VLamax [mmol/l/s]':        (0.60,  0.14,  True),
                 'KH-Match [W/kg]':          (1.85,  0.40,  False),
                 'Maximale Leistung [W/kg]': (8.5,   2.0,   False),
                 'Fatmax [W/kg]':            (1.65,  0.35,  False),
@@ -690,7 +690,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 'ANS abs. [W]':             (175.0, 40.0,  False),
                 'Fettanteil [%]':           (17.0,  2.8,   True),
                 'VO2max [ml/min/kg]':       (48.5,  5.0,   False),
-                'VLamax [mmol/L/s]':        (0.50,  0.12,  True),
+                'VLamax [mmol/l/s]':        (0.50,  0.12,  True),
                 'KH-Match [W/kg]':          (2.25,  0.45,  False),
                 'Maximale Leistung [W/kg]': (9.2,   2.0,   False),
                 'Fatmax [W/kg]':            (2.00,  0.45,  False),
@@ -700,7 +700,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
                 'ANS abs. [W]':             (210.0, 40.0,  False),
                 'Fettanteil [%]':           (13.5,  3.0,   True),
                 'VO2max [ml/min/kg]':       (55.0,  5.0,   False),
-                'VLamax [mmol/L/s]':        (0.42,  0.12,  True),
+                'VLamax [mmol/l/s]':        (0.42,  0.12,  True),
                 'KH-Match [W/kg]':          (2.80,  0.50,  False),
                 'Maximale Leistung [W/kg]': (11.5,  2.2,   False),
                 'Fatmax [W/kg]':            (2.65,  0.50,  False),
@@ -720,9 +720,9 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         raw_score = 60.0 + 13.5 * np.tanh(z / 1.65) + 4.5 * np.clip(z, -2.2, 2.2)
         return float(np.clip(raw_score, 44.0, 94.0))
 
-    radar_cats = ['ANS abs. [W]', 'Fettanteil [%]', 'VO2max [ml/min/kg]', 'VLamax [mmol/L/s]',
+    radar_cats = ['ANS abs. [W]', 'Fettanteil [%]', 'VO2max [ml/min/kg]', 'VLamax [mmol/l/s]',
                   'KH-Match [W/kg]', 'Maximale Leistung [W/kg]', 'Fatmax [W/kg]', 'ANS rel. [W/kg]']
-    radar_labels = ['ANS abs. [W]', 'Fettanteil [%]', 'VO2max [ml/min/kg]', 'VLamax [mmol/L/s]',
+    radar_labels = ['ANS abs. [W]', 'Fettanteil [%]', 'VO2max [ml/min/kg]', 'VLamax [mmol/l/s]',
                     'KH-Match [W/kg]', 'Maximale Leistung [W/kg]', 'Fatmax [W/kg]', 'ANS rel. [W/kg]']
     N      = len(radar_cats)
     angles = [n / float(N) * 2 * np.pi for n in range(N)]
@@ -783,7 +783,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         normalize_ref(ans_power,     'ANS abs. [W]'),
         normalize_ref(body_fat_pct,  'Fettanteil [%]'),
         normalize_ref(rel_vo2max,    'VO2max [ml/min/kg]'),
-        normalize_ref(vlamax,        'VLamax [mmol/L/s]'),
+        normalize_ref(vlamax,        'VLamax [mmol/l/s]'),
         normalize_ref(ath_match_rel, 'KH-Match [W/kg]'),
         normalize_ref(ath_pmax_rel,  'Maximale Leistung [W/kg]'),
         normalize_ref(fatmax_rel,    'Fatmax [W/kg]'),

@@ -903,8 +903,8 @@ def create_hycys_excel_rad(
     ws["B20"] = diag_str if diag_str.upper().startswith("HYCYS") else f"HYCYS {diag_str}"
 
     # Sprinttest Laktatwerte (B26:B38 -> Ruhe 1..3 + 0..10 min)
-    if df_sprint_lac is not None and "Laktat [mmol/L]" in df_sprint_lac.columns:
-        lac_list = list(df_sprint_lac["Laktat [mmol/L]"].values)
+    if df_sprint_lac is not None and "Laktat [mmol/l]" in df_sprint_lac.columns:
+        lac_list = list(df_sprint_lac["Laktat [mmol/l]"].values)
         for idx in range(min(13, len(lac_list))):
             val = pd.to_numeric(lac_list[idx], errors="coerce")
             ws.cell(26 + idx, 2, float(val) if pd.notna(val) else None)
@@ -1392,7 +1392,7 @@ def render_hycys_top_basisdaten(
     ans_sub_str: str,
     ans_hr_str: str = "-",
     vo2_pct_str: str = "-",
-    ltp1_label: str = "LTP1",
+    ltp1_label: str = "LT1",
     ltp1_main_str: str = "-",
     ltp1_sub_str: str = "",
     ltp1_hr_str: str = "-",
@@ -1434,7 +1434,7 @@ def render_hycys_top_basisdaten(
             unsafe_allow_html=True,
         )
 
-    vla_clean = str(vlamax_str).replace("mmol/l/s", "").replace("mmol/L/s", "").strip()
+    vla_clean = str(vlamax_str).replace("mmol/l/s", "").replace("mmol/l/s", "").strip()
     vla_unit_html = '<span style="font-size:13px; color:#000000; font-weight:600;">mmol/l/s</span>' if vla_clean and vla_clean != "-" else ""
 
     fett_kg = weight * (body_fat_pct / 100.0)
@@ -2915,7 +2915,7 @@ elif sportart == "Radsport":
                 default_lacs = [0.0] * len(times)
                 st.session_state.df_sprint_lac = pd.DataFrame({
                     "Messpunkt": times,
-                    "Laktat [mmol/L]": default_lacs
+                    "Laktat [mmol/l]": default_lacs
                 })
                 
             edited_sprint_lac = st.data_editor(
@@ -2926,7 +2926,7 @@ elif sportart == "Radsport":
                 height=500,
                 column_config={
                     "Messpunkt": st.column_config.TextColumn("Messpunkt", width="medium"),
-                    "Laktat [mmol/L]": st.column_config.NumberColumn("Laktat", min_value=0.0, max_value=25.0, step=0.01, format="%.2f", width="small")
+                    "Laktat [mmol/l]": st.column_config.NumberColumn("Laktat", min_value=0.0, max_value=25.0, step=0.01, format="%.2f", width="small")
                 },
                 key="sprint_lac_editor_key"
             )
@@ -3119,7 +3119,7 @@ elif sportart == "Radsport":
         t_glyc = float(st.session_state.t_glyc)
         
         # Extract Lactates from table
-        lac_vals = st.session_state.df_sprint_lac["Laktat [mmol/L]"].values
+        lac_vals = st.session_state.df_sprint_lac["Laktat [mmol/l]"].values
         ruhe_lacs = lac_vals[0:3]
         avg_rest_lac = np.mean(ruhe_lacs)
         post_lacs = lac_vals[3:]
@@ -3148,10 +3148,10 @@ elif sportart == "Radsport":
                 
             adp_3 = adp ** 3 if not np.isnan(adp) else np.nan
             
-            # VLass (mmol/L/min)
+            # VLass (mmol/l/min)
             vlass = (vlamax * 60.0) / (1.0 + ks2 / adp_3) if not np.isnan(adp_3) and adp_3 > 0 else np.nan
             
-            # VLaoxmax (mmol/L/min)
+            # VLaoxmax (mmol/l/min)
             vlaoxmax = (lac_eq / lac_dist) * vo2ss
             
             # Pyruvatdefizit (VLaoxmax - VLass)
@@ -3441,12 +3441,12 @@ elif sportart == "Radsport":
             rel_vo2max=float(rel_vo2max),
             abs_vo2max=float(abs_vo2max),
             vlamax_str=f"{vlamax:.2f}".replace(".", ",") + " mmol/l/s",
-            ans_label="ANS / LTP2 (Schwelle)",
+            ans_label="ANS",
             ans_main_str=f"{int(ans_power)} W",
             ans_sub_str=f"Relativ: {ans_rel:.2f}".replace(".", ",") + " W/kg",
             ans_hr_str=f"{int(round(ans_hr))} bpm",
             vo2_pct_str=ans_vo2_pct_top_str,
-            ltp1_label="LTP1 / Fatmax",
+            ltp1_label="Fatmax",
             ltp1_main_str=f"{int(fatmax_power)} W",
             ltp1_sub_str=f"Relativ: {fatmax_rel:.2f}".replace(".", ",") + " W/kg",
             ltp1_hr_str=f"{fatmax_hr_val} bpm",
@@ -3547,9 +3547,9 @@ elif sportart == "Radsport":
                     '</table>'
                     '<h4 style="margin-top: 15px; color: #000000;">Laktat-Differenz</h4>'
                     '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{avg_rest_lac:.2f} mmol/L</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{max_post_lac:.2f} mmol/L</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/L</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{avg_rest_lac:.2f} mmol/l</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{max_post_lac:.2f} mmol/l</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/l</b></td></tr>'
                     '</table>'
                     '<h4 style="margin-top:15px; margin-bottom:5px; color: #000000;">VLamax Berechnung</h4>'
                     '<div style="font-family: Sora, sans-serif; font-size:13px; background-color:#FFFFFF; padding:10px; border-radius:4px; border: 1px solid #F5F5F7; text-align:center; color: #000000;">'
@@ -3932,10 +3932,7 @@ elif sportart == "Radsport":
 
         # TRAININGSBEREICHE RADSPORT (gleiche Bezeichnungen wie beim Laufen, radsportspezifische Berechnung)
         st.markdown("---")
-        if is_rad_pres:
-            st.subheader("Trainingsbereiche")
-        else:
-            st.subheader("Trainingsbereiche – basierend auf LTP1 / Fatmax & ANS")
+        st.subheader("Trainingsbereiche")
 
         def _hr_at_p_rad(p_val):
             return int(round(min(hfmax_val, max(40.0, float(p_val) * slope_val + intercept_val))))
@@ -3999,7 +3996,7 @@ elif sportart == "Radsport":
                 f"{int(round((_hr_at_p_rad(p_lt1_r) + _hr_at_p_rad(p_z3_max_r)) / 2.0))}",
             ),
             (
-                "Zone 4 - Schwelle / LT2",
+                "Zone 4 - Schwelle / ANS",
                 f"{_rnd_rad_w(p_z4_min_r)}",
                 f"{_rnd_rad_w(p_z4_max_r)}",
                 f"{_rnd_rad_w(p_lt2_r)}",
@@ -4044,9 +4041,9 @@ elif sportart == "Radsport":
                         df_table_rows.append({
                             'Leistung [W]': p,
                             'VO2ss [ml/min/kg]': round(row_data['vo2ss'], 1) if not np.isnan(row_data['vo2ss']) else "-",
-                            'VLass [mmol/L/min]': round(row_data['vlass'], 3) if not np.isnan(row_data['vlass']) else "-",
-                            'VLaoxmax [mmol/L/min]': round(row_data['vlaoxmax'], 3) if not np.isnan(row_data['vlaoxmax']) else "-",
-                            'Pyruvatdefizit [mmol/L/min]': round(row_data['pyruvat_def'], 3) if not np.isnan(row_data['pyruvat_def']) else "-",
+                            'VLass [mmol/l/min]': round(row_data['vlass'], 3) if not np.isnan(row_data['vlass']) else "-",
+                            'VLaoxmax [mmol/l/min]': round(row_data['vlaoxmax'], 3) if not np.isnan(row_data['vlaoxmax']) else "-",
+                            'Pyruvatdefizit [mmol/l/min]': round(row_data['pyruvat_def'], 3) if not np.isnan(row_data['pyruvat_def']) else "-",
                             'KH-Anteil [%]': f"{round(row_data['kh_pct'], 1)}%" if not np.isnan(row_data['kh_pct']) else "-",
                             'Fett-Anteil [%]': f"{round(row_data['fat_pct'], 1)}%" if not np.isnan(row_data['fat_pct']) else "-",
                             'kalk. RQ': round(row_data['rq'], 3) if not np.isnan(row_data['rq']) else "-",
@@ -4419,10 +4416,12 @@ with st.sidebar.expander("Testprotokoll", expanded=False):
     )
     st.session_state.last_test_type = test_type
 
+    if st.session_state.selected_threshold_model == "LTP2":
+        st.session_state.selected_threshold_model = "LT2"
     st.session_state.selected_threshold_model_widget = st.session_state.selected_threshold_model
     selected_model_name = st.selectbox(
-        "Auswertungs-Schwelle (LT2 / ANS)",
-        options=["OBLA 4.0 (ANS)", "LTP2"],
+        "Auswertungs-Schwelle",
+        options=["OBLA 4.0 (ANS)", "LT2"],
         key="selected_threshold_model_widget",
         on_change=_on_sidebar_thresh_change
     )
@@ -5061,16 +5060,17 @@ def calculate_laufokonomie_hycys_stages(speeds_arr, vo2_abs_arr, vco2_abs_arr, w
     return lo_vals
 
 
-def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2):
+def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2, include_lt2_label=True):
     """
     Erstellt die 6 Trainingsbereiche nach Variante A (Zone 1-5 mit aufgeteiltem Grundlagenbereich Zone 2 unten/oben):
-      - Zone 1 - Regeneration:             < 85 % von LTP1
-      - Zone 2 - Grundlagenbereich unten:  85 % - 93 % von LTP1
-      - Zone 2 - Grundlagenbereich oben:   93 % - 100 % von LTP1
-      - Zone 3 - Übergang / Tempo:         100 % von LTP1 bis 97 % von LT2 (OBLA 4.0 bzw. LTP2)
-      - Zone 4 - Schwelle:                 97 % - 103 % von LT2 (OBLA 4.0 bzw. LTP2)
-      - Zone 5 - VO2max / HIT:             > 103 % von LT2 (OBLA 4.0 bzw. LTP2)
+      - Zone 1 - Regeneration:              < 85 % von LT1
+      - Zone 2a - Grundlagenbereich unten:  85 % - 93 % von LT1
+      - Zone 2b - Grundlagenbereich oben:   93 % - 100 % von LT1
+      - Zone 3 - Übergang / Tempo:          100 % von LT1 bis 97 % von LT2 (OBLA 4.0 bzw. LT2)
+      - Zone 4 - Schwelle / LT2:            97 % - 103 % von LT2 (OBLA 4.0 bzw. LT2)
+      - Zone 5 - VO2max / HIT:              > 103 % von LT2 (OBLA 4.0 bzw. LT2)
     """
+    _z4_label = "Zone 4 - Schwelle / LT2" if include_lt2_label else "Zone 4 - Schwelle"
     def _fmt_pace(v):
         if not isinstance(v, (int, float, np.number)) or v <= 0:
             return "-"
@@ -5093,7 +5093,7 @@ def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2):
             ("Zone 2a - Grundlagenbereich unten", "-", "-", "-", "-", "-", "-"),
             ("Zone 2b - Grundlagenbereich oben",  "-", "-", "-", "-", "-", "-"),
             ("Zone 3 - Übergang / Tempo",        "-", "-", "-", "-", "-", "-"),
-            ("Zone 4 - Schwelle / LT2",          "-", "-", "-", "-", "-", "-"),
+            (_z4_label,                          "-", "-", "-", "-", "-", "-"),
             ("Zone 5 - VO2max / HIT",            "-", "-", "-", "-", "-", "-"),
         ]
 
@@ -5120,7 +5120,7 @@ def build_training_zones_variante_a(v_lt1, hf_lt1, v_lt2, hf_lt2):
          _fmt_pace(v1), _fmt_pace(v2 * 0.97), _fmt_pace((v1 + v2 * 0.97) / 2.0),
          _fmt_hr(h1), _fmt_hr(h2 * 0.97), _fmt_hr((h1 + h2 * 0.97) / 2.0)),
 
-        ("Zone 4 - Schwelle / LT2",
+        (_z4_label,
          _fmt_pace(v2 * 0.97), _fmt_pace(v2 * 1.03), _fmt_pace(v2),
          _fmt_hr(h2 * 0.97), _fmt_hr(h2 * 1.03), _fmt_hr(h2)),
 
@@ -5577,7 +5577,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax.set_ylim(0, y1_lac_max)
         ax.set_yticks(np.arange(0, y1_lac_max + 1, 500))
 
-        # HYCYS Excel Report Running skaliert die rechte Achse (Laktatkinetik) von 0,0 bis 5,0 mmol/L/min (Schrittweite 0,5)
+        # HYCYS Excel Report Running skaliert die rechte Achse (Laktatkinetik) von 0,0 bis 5,0 mmol/l/min (Schrittweite 0,5)
         y2_lac_max = 5.0
         ax2.set_ylim(0, y2_lac_max)
         ax2.set_yticks(np.arange(0.0, y2_lac_max + 0.01, 0.5))
@@ -5629,7 +5629,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
 
-    ax2.set_ylabel('Laktatkinetik [mmol/L/min]', color='#2CB7C1', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik [mmol/l/min]', color='#2CB7C1', fontsize=7, fontweight='bold')
     ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{x:.1f}".replace(".", ",")))
     ax2.tick_params(axis='y', labelcolor='#2CB7C1', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2 in ax2.get_yticklabels():
@@ -6650,9 +6650,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
         else:
             hf_ltp1_val = None
         
-        # LTP1 wird immer im Hintergrund kalkuliert (für Trainingsbereiche & Kurve),
-        # in die Schwellen & VLamax Matrix kommen jedoch nur OBLA 4.0 (ANS) und LTP2
-        results.append({'Modell': 'LTP2', 'v': v_exact_ltp2, 'Laktat': lac_ltp2})
+        # LT1 wird immer im Hintergrund kalkuliert (für Trainingsbereiche & Kurve),
+        # in die Schwellen & VLamax Matrix kommen jedoch nur OBLA 4.0 (ANS) und LT2
+        results.append({'Modell': 'LT2', 'v': v_exact_ltp2, 'Laktat': lac_ltp2})
     except Exception as e:
         v_ltp1_val = None
         lac_ltp1_val = None
@@ -6697,8 +6697,11 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
     df_res = pd.DataFrame(df_res_list)
     
-    # 1. Determine active threshold model name (always selectable between OBLA 4.0 (ANS) and LTP2)
+    # 1. Determine active threshold model name (always selectable between OBLA 4.0 (ANS) and LT2)
     selected_model_name = st.session_state.get("selected_threshold_model", "OBLA 4.0 (ANS)")
+    if selected_model_name == "LTP2":
+        selected_model_name = "LT2"
+    use_lt_model = (selected_model_name == "LT2")
         
     # 2. Extract v_ans and vla_val for downstream calculations
     v_ans = 3.5
@@ -6868,7 +6871,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
         ans_sub_str=ans_sub_lac_str,
         ans_hr_str=ans_hr_str,
         vo2_pct_str=ans_vo2_pct_lauf_str,
-        ltp1_label="LTP1",
+        ltp1_label=("LT1" if use_lt_model else "Aerobe Schwelle"),
         ltp1_main_str=f"{ltp1_pace_str} min/km",
         ltp1_sub_str=ltp1_sub_lac_str,
         ltp1_hr_str=hf_ltp1_str,
@@ -7060,10 +7063,11 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 st.session_state.selected_threshold_model = st.session_state.selected_threshold_model_main
 
             if not is_lauf_pres:
-                st.session_state.selected_threshold_model_main = st.session_state.get("selected_threshold_model", "OBLA 4.0 (ANS)")
+                _cur_mod = st.session_state.get("selected_threshold_model", "OBLA 4.0 (ANS)")
+                st.session_state.selected_threshold_model_main = "LT2" if _cur_mod == "LTP2" else _cur_mod
                 st.radio(
-                    "Aktive Schwelle (LT2 / ANS) für Auswertung & Trainingsbereiche:",
-                    options=["OBLA 4.0 (ANS)", "LTP2"],
+                    "Aktive Schwelle für Auswertung & Trainingsbereiche:",
+                    options=["OBLA 4.0 (ANS)", "LT2"],
                     horizontal=True,
                     key="selected_threshold_model_main",
                     on_change=_on_main_thresh_change
@@ -7096,7 +7100,12 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     return str(ms_val)
 
             st.markdown("<div style='margin-top: 4px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #000000; text-align: center;'>Anaerobe Schwelle</div>", unsafe_allow_html=True)
-            df_for_schwellen_ui = df_res.iloc[[0]] if is_lauf_pres else df_res
+            if is_lauf_pres:
+                df_for_schwellen_ui = df_res.iloc[[0]]
+            elif not use_lt_model:
+                df_for_schwellen_ui = df_res[df_res["Modell"].astype(str).str.contains("OBLA", na=False)]
+            else:
+                df_for_schwellen_ui = df_res
             schwellen_rows_fmt = []
             for _, r_s in df_for_schwellen_ui.iterrows():
                 row_s_dict = {
@@ -7115,7 +7124,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             if v_ltp1_val is not None:
                 st.markdown("<div style='margin-top: 12px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #000000; text-align: center;'>Aerobe Schwelle</div>", unsafe_allow_html=True)
                 df_ltp1_only = pd.DataFrame([{
-                    "Schwelle": "LTP1",
+                    "Schwelle": ("LT1" if use_lt_model else "Aerobe Schwelle"),
                     "km/h": fmt_kmh(v_ltp1_val),
                     "min/km": format_pace_mmss(v_ltp1_val),
                     "Laktat": fmt_1_decimal(lac_ltp1_val),
@@ -7160,7 +7169,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.75),
                     zorder=6,
                 )
-            if v_ltp1_val is not None and lac_ltp1_val is not None:
+            if use_lt_model and v_ltp1_val is not None and lac_ltp1_val is not None:
                 ax.plot(
                     v_ltp1_val,
                     lac_ltp1_val,
@@ -7170,13 +7179,17 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     markeredgewidth=1.4,
                     markersize=9.5,
                     zorder=6,
-                    label='LTP1',
+                    label='LT1',
                 )
-            # Reihenfolge in der Legende immer: LTP1 -> LTP2 -> OBLA 4.0 (ohne "(ANS)")
+            # Reihenfolge in der Legende: LT1 -> LT2 -> OBLA 4.0 (bei OBLA 4.0 nur OBLA 4.0, ohne LT1/LT2)
             df_res_legend_order = pd.concat([
                 df_res[~df_res['Modell'].astype(str).str.contains('OBLA', na=False)],
                 df_res[df_res['Modell'].astype(str).str.contains('OBLA', na=False)],
             ]).reset_index(drop=True)
+            if not use_lt_model:
+                df_res_legend_order = df_res_legend_order[
+                    df_res_legend_order['Modell'].astype(str).str.contains('OBLA', na=False)
+                ].reset_index(drop=True)
             for _, r in df_res_legend_order.iterrows():
                 if isinstance(r['v'], (int, float, np.number)) and pd.notna(r['v']) and pd.notna(r['Laktat']):
                     is_obla_pdf = 'OBLA' in str(r['Modell'])
@@ -7229,7 +7242,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 max_hr_plot = float(np.max(hr_valid_vals))
                 ax_hr.set_ylim(bottom=max(40.0, min_hr_plot - 18.0), top=max_hr_plot + 20.0)
                 ax_hr.yaxis.set_major_locator(MaxNLocator(integer=True))
-                ax_hr.set_ylabel("Herzfrequenz (S/min)", color="#FFB938")
+                ax_hr.set_ylabel("Herzfrequenz (bpm)", color="#FFB938")
                 ax_hr.tick_params(axis='y', labelcolor="#FFB938")
 
             max_lac_plot = max(list(lactate) + [float(poly_func(v_end))]) if len(lactate) > 0 else 10.0
@@ -7238,7 +7251,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 ax.set_xticks(stage_tickvals)
                 ax.set_xticklabels(stage_ticktext)
             ax.set_xlabel("Geschwindigkeit (min/km)")
-            ax.set_ylabel("Laktat (mmol/L)")
+            ax.set_ylabel("Laktat (mmol/l)")
             handles_l, labels_l = ax.get_legend_handles_labels()
             ax.legend(handles_l, labels_l, loc='upper left', fontsize=7.5, framealpha=0.9)
             fig_laktat = fig
@@ -7283,22 +7296,22 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         textposition="top center",
                         textfont=dict(size=10, color="#000000", family="Sora"),
                         customdata=[format_pace_mmss(float(v)) for v in speed_hr_valid],
-                        hovertemplate="Stufe: %{customdata} min/km<br>HF: %{y:.0f} S/min<extra></extra>",
-                        name="Herzfrequenz [S/min]",
+                        hovertemplate="Stufe: %{customdata} min/km<br>HF: %{y:.0f} bpm<extra></extra>",
+                        name="Herzfrequenz [bpm]",
                         yaxis="y2",
                         showlegend=False,
                     )
                 )
-            if v_ltp1_val is not None and lac_ltp1_val is not None:
+            if use_lt_model and v_ltp1_val is not None and lac_ltp1_val is not None:
                 fig_lak_ui.add_trace(
                     go.Scatter(
                         x=[v_ltp1_val],
                         y=[lac_ltp1_val],
                         mode="markers",
                         marker=dict(symbol="x", size=13, color="#2CB7C1", line=dict(width=2.5, color="#2CB7C1")),
-                        name="LTP1",
+                        name="LT1",
                         customdata=[format_pace_mmss(v_ltp1_val)],
-                        hovertemplate="LTP1: %{customdata} min/km<br>Laktat: %{y:.2f} mmol/l<extra></extra>",
+                        hovertemplate="LT1: %{customdata} min/km<br>Laktat: %{y:.2f} mmol/l<extra></extra>",
                     )
                 )
             for _, r in df_res_legend_order.iterrows():
@@ -7351,7 +7364,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 min_hr_ui = float(np.min(hr_valid_vals))
                 max_hr_ui = float(np.max(hr_valid_vals))
                 layout_lak_kwargs["yaxis2"] = dict(
-                    title=dict(text="Herzfrequenz [S/min]", font=dict(color="#FFB938")),
+                    title=dict(text="Herzfrequenz [bpm]", font=dict(color="#FFB938")),
                     tickfont=dict(color="#FFB938"),
                     tickformat=".0f",
                     overlaying="y",
@@ -8382,13 +8395,10 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     # TRAININGSBEREICHE AN DIE UNTERSTE STELLE DER SEITE
     if not df_res.empty:
         st.markdown("---")
-        if is_lauf_pres:
-            st.subheader("Trainingsbereiche")
-        else:
-            st.subheader(f"Trainingsbereiche – basierend auf LTP1 & {selected_model_name}")
+        st.subheader("Trainingsbereiche")
 
         ans_hf_num = float(hf_ans_val) if isinstance(hf_ans_val, (int, float, np.number)) else 0.0
-        zones_ui = build_training_zones_variante_a(v_ltp1_val, hf_ltp1_val, v_ans, ans_hf_num)
+        zones_ui = build_training_zones_variante_a(v_ltp1_val, hf_ltp1_val, v_ans, ans_hf_num, include_lt2_label=use_lt_model)
         df_zones_ui = pd.DataFrame([
             {
                 "Trainingsbereich": zn,
