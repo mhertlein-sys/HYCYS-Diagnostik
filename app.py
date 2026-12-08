@@ -505,15 +505,25 @@ def format_pace_mmss(v_ms):
 DEFAULT_GDRIVE_ROOT_LINK = "https://drive.google.com/drive/folders/1Deg3OVDz19GLBervdQprPCZ-8MIkVGD5"
 
 
+def _sanitize_filename_part(val: str) -> str:
+    import re
+    s = str(val or "").strip()
+    # Falls ein Timestamp wie '2026-12-07 00:00:00' vorliegt, sauber in DD.MM.YYYY umwandeln
+    m_ts = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:\s+\d{2}:\d{2}:\d{2})?$", s)
+    if m_ts:
+        s = f"{m_ts.group(3)}.{m_ts.group(2)}.{m_ts.group(1)}"
+    return re.sub(r'[\\/:*?"<>|]+', "-", s).strip()
+
+
 def format_hycys_pdf_filename(diagnostik_type: str, athlete_name: str, test_date: str) -> str:
     """
     Erzeugt den standardisierten HYCYS-Dateinamen für das PDF:
     'ArtderDiagnostik_Vorname Nachname_Datum.pdf'
     z.B. 'CyclingBLUE_Markus Hertlein_13.03.2025.pdf' oder 'RunningBLUE_Christoph Muxel_01.10.2026.pdf'
     """
-    diag_clean = str(diagnostik_type or "Diagnostik").replace(" ", "").strip()
-    name_clean = " ".join(str(athlete_name or "Athlet").strip().split())
-    date_clean = str(test_date or "").strip()
+    diag_clean = _sanitize_filename_part(str(diagnostik_type or "Diagnostik").replace(" ", ""))
+    name_clean = _sanitize_filename_part(" ".join(str(athlete_name or "Athlet").strip().split()))
+    date_clean = _sanitize_filename_part(test_date or "")
     return f"{diag_clean}_{name_clean}_{date_clean}.pdf"
 
 
@@ -523,9 +533,9 @@ def format_hycys_excel_filename(diagnostik_type: str, athlete_name: str, test_da
     'ArtderDiagnostik_Vorname Nachname_Datum.xlsx'
     z.B. 'CyclingBLUE_Markus Hertlein_13.03.2025.xlsx'
     """
-    diag_clean = str(diagnostik_type or "Diagnostik").replace(" ", "").strip()
-    name_clean = " ".join(str(athlete_name or "Athlet").strip().split())
-    date_clean = str(test_date or "").strip()
+    diag_clean = _sanitize_filename_part(str(diagnostik_type or "Diagnostik").replace(" ", ""))
+    name_clean = _sanitize_filename_part(" ".join(str(athlete_name or "Athlet").strip().split()))
+    date_clean = _sanitize_filename_part(test_date or "")
     return f"{diag_clean}_{name_clean}_{date_clean}.xlsx"
 
 
@@ -1219,6 +1229,11 @@ def render_gdrive_upload_section(
         col_dl_pdf, col_gd = st.columns([1.0, 1.4])
         col_dl_xls = None
 
+    import inspect as _inspect_dl
+    _dl_kwargs = {}
+    if "on_click" in _inspect_dl.signature(st.download_button).parameters:
+        _dl_kwargs["on_click"] = "ignore"
+
     with col_dl_pdf:
         st.download_button(
             label="PDF herunterladen",
@@ -1228,6 +1243,7 @@ def render_gdrive_upload_section(
             type="primary",
             use_container_width=True,
             key=f"{key_prefix}_pdf_download_btn",
+            **_dl_kwargs,
         )
 
     if col_dl_xls is not None and excel_bytes is not None:
@@ -1239,6 +1255,7 @@ def render_gdrive_upload_section(
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
                 key=f"{key_prefix}_excel_download_btn",
+                **_dl_kwargs,
             )
 
     with col_gd:
