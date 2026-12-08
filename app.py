@@ -124,99 +124,99 @@ from pdf_rad import create_pdf_rad
 # 1. APP-LAYOUT & CSS
 st.set_page_config(page_title="HYCYS - Diagnostik", layout="wide")
 
-st.markdown("""
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>
-    /* HYCYS Primary Buttons ("Auswertung starten", etc.) */
-    button[kind="primary"],
-    .stButton > button[kind="primary"],
-    div[data-testid="stFormSubmitButton"] > button {
-        background-color: #2CB7C1 !important;
-        color: white !important;
-        border: none !important;
-        width: 100% !important;
-        font-weight: bold !important;
-    }
-    button[kind="primary"]:hover,
-    .stButton > button[kind="primary"]:hover,
-    div[data-testid="stFormSubmitButton"] > button:hover {
-        background-color: #2CB7C1 !important;
-        color: white !important;
-    }
-    [data-testid="stFileUploader"] button {
-        background-color: #2CB7C1 !important;
-        color: white !important;
-        border: none !important;
-    }
-    [data-testid="stFileUploader"] button:hover {
-        background-color: #2CB7C1 !important;
-        color: white !important;
-    }
-    /* Schieberegler (st.slider) in HYCYS Türkis (#2CB7C1) statt Standard-Rot */
-    div[data-baseweb="slider"] div[role="slider"] {
-        background-color: #2CB7C1 !important;
-        border-color: #2CB7C1 !important;
-        box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
-    }
-    div[data-baseweb="slider"] div[data-testid="stThumbValue"],
-    div[data-baseweb="slider"] div[role="slider"] > div {
-        color: #2CB7C1 !important;
-        font-weight: 700 !important;
-    }
-    div[data-baseweb="slider"] > div > div > div:first-child,
-    div[data-baseweb="slider"] [data-testid="stSliderTickBar"] + div,
-    div[data-baseweb="slider"] div[style*="background-color: rgb(255, 75, 75)"] {
-        background: #2CB7C1 !important;
-        background-color: #2CB7C1 !important;
-    }
-    /* Alle Metrik-Deltas (Potenzial-Änderungen) in HYCYS Türkis statt Rot/Grün */
-    [data-testid="stMetricDelta"] svg {
-        fill: #2CB7C1 !important;
-    }
-    [data-testid="stMetricDelta"] > div {
-        color: #2CB7C1 !important;
-        font-weight: 700 !important;
-    }
-    /* Radio Buttons (z. B. LTP2 vs OBLA 4.0, Ansichtsauswahl) in HYCYS Türkis (#2CB7C1) statt Rot */
-    div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child[aria-checked="true"],
-    div[data-testid="stRadio"] label div[role="radio"][aria-checked="true"],
-    div[data-baseweb="radio"] input:checked + div,
-    div[data-baseweb="radio"] div[aria-checked="true"] {
-        border-color: #2CB7C1 !important;
-        background-color: #2CB7C1 !important;
-    }
-    div[data-baseweb="radio"] input:checked + div > div,
-    div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child[aria-checked="true"] > div {
-        background-color: #FFFFFF !important;
-    }
-    div[data-baseweb="radio"]:hover input + div,
-    div[data-testid="stRadio"] label:hover div[role="radio"] {
-        border-color: #2CB7C1 !important;
-    }
-    div[data-baseweb="radio"] input:focus + div {
-        box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
-    }
-    /* Linke Sidebar in der Defaultansicht ca. 1/5 breiter (ca. 400px statt 336px) */
-    section[data-testid="stSidebar"][aria-expanded="true"] {
-        width: 400px !important;
-        min-width: 400px !important;
-    }
-
-    /* HYCYS Typografie: Sora global in der App (ohne Material-Icons zu überschreiben) */
-    html, body, .stApp, [class*="css"], .stMarkdown, .stText, .stButton button,
-    input, textarea, select, label, p, h1, h2, h3, h4, h5, h6, th, td,
-    span:not([data-testid="stIconMaterial"]):not(.material-icons):not([class*="material-symbols"]):not([data-testid="stExpanderToggleIcon"]) {
-        font-family: 'Sora', sans-serif !important;
-    }
-    span[data-testid="stIconMaterial"],
-    .material-icons,
-    [class*="material-symbols"] {
-        font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
-    }
-    </style>
-    """, unsafe_allow_html=True)
+st.markdown(
+    '<link rel="preconnect" href="https://fonts.googleapis.com">'
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    '<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">',
+    unsafe_allow_html=True,
+)
+st.markdown("""<style>
+/* HYCYS Primary Buttons ("Auswertung starten", etc.) */
+button[kind="primary"],
+.stButton > button[kind="primary"],
+div[data-testid="stFormSubmitButton"] > button {
+    background-color: #2CB7C1 !important;
+    color: white !important;
+    border: none !important;
+    width: 100% !important;
+    font-weight: bold !important;
+}
+button[kind="primary"]:hover,
+.stButton > button[kind="primary"]:hover,
+div[data-testid="stFormSubmitButton"] > button:hover {
+    background-color: #2CB7C1 !important;
+    color: white !important;
+}
+[data-testid="stFileUploader"] button {
+    background-color: #2CB7C1 !important;
+    color: white !important;
+    border: none !important;
+}
+[data-testid="stFileUploader"] button:hover {
+    background-color: #2CB7C1 !important;
+    color: white !important;
+}
+/* Schieberegler (st.slider) in HYCYS Türkis (#2CB7C1) statt Standard-Rot */
+div[data-baseweb="slider"] div[role="slider"] {
+    background-color: #2CB7C1 !important;
+    border-color: #2CB7C1 !important;
+    box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
+}
+div[data-baseweb="slider"] div[data-testid="stThumbValue"],
+div[data-baseweb="slider"] div[role="slider"] > div {
+    color: #2CB7C1 !important;
+    font-weight: 700 !important;
+}
+div[data-baseweb="slider"] > div > div > div:first-child,
+div[data-baseweb="slider"] [data-testid="stSliderTickBar"] + div,
+div[data-baseweb="slider"] div[style*="background-color: rgb(255, 75, 75)"] {
+    background: #2CB7C1 !important;
+    background-color: #2CB7C1 !important;
+}
+/* Alle Metrik-Deltas (Potenzial-Änderungen) in HYCYS Türkis statt Rot/Grün */
+[data-testid="stMetricDelta"] svg {
+    fill: #2CB7C1 !important;
+}
+[data-testid="stMetricDelta"] > div {
+    color: #2CB7C1 !important;
+    font-weight: 700 !important;
+}
+/* Radio Buttons (z. B. LT2 vs OBLA 4.0, Ansichtsauswahl) in HYCYS Türkis (#2CB7C1) statt Rot */
+div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child[aria-checked="true"],
+div[data-testid="stRadio"] label div[role="radio"][aria-checked="true"],
+div[data-baseweb="radio"] input:checked + div,
+div[data-baseweb="radio"] div[aria-checked="true"] {
+    border-color: #2CB7C1 !important;
+    background-color: #2CB7C1 !important;
+}
+div[data-baseweb="radio"] input:checked + div > div,
+div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child[aria-checked="true"] > div {
+    background-color: #FFFFFF !important;
+}
+div[data-baseweb="radio"]:hover input + div,
+div[data-testid="stRadio"] label:hover div[role="radio"] {
+    border-color: #2CB7C1 !important;
+}
+div[data-baseweb="radio"] input:focus + div {
+    box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
+}
+/* Linke Sidebar in der Defaultansicht ca. 1/5 breiter (ca. 400px statt 336px) */
+section[data-testid="stSidebar"][aria-expanded="true"] {
+    width: 400px !important;
+    min-width: 400px !important;
+}
+/* HYCYS Typografie: Sora global in der App (ohne Material-Icons zu überschreiben) */
+html, body, .stApp, [class*="css"], .stMarkdown, .stText, .stButton button,
+input, textarea, select, label, p, h1, h2, h3, h4, h5, h6, th, td,
+span:not([data-testid="stIconMaterial"]):not(.material-icons):not([class*="material-symbols"]):not([data-testid="stExpanderToggleIcon"]) {
+    font-family: 'Sora', sans-serif !important;
+}
+span[data-testid="stIconMaterial"],
+.material-icons,
+[class*="material-symbols"] {
+    font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+}
+</style>""", unsafe_allow_html=True)
 
 # --- COACH-ACCOUNTS, PASSWORTSCHUTZ & SITZUNGS-PERSISTENZ (RELOAD-SICHER + REMOTE-SUPPORT) ---
 import time
@@ -800,7 +800,7 @@ def create_hycys_excel_lauf(
     _write_spiro_block(uploaded_file, 2)   # Spalten B..G (Stufentest)
     _write_spiro_block(uploaded_ramp, 11)  # Spalten K..P (Rampentest)
 
-    # Über 30s gemittelte VO2max [ml/min] direkt in V56 hinterlegen
+    # Über 30s gemittelte VO2max (ml/min) direkt in V56 hinterlegen
     if abs_vo2max and float(abs_vo2max) > 0:
         ws["V56"] = float(abs_vo2max)
 
@@ -817,7 +817,7 @@ def create_hycys_excel_lauf(
         for idx in range(8):
             r_cs = 8 + idx
             if idx < n_valid_stages and vo2_steady_abs and idx < len(vo2_steady_abs) and vo2_steady_abs[idx] > 0:
-                ws_cs.cell(r_cs, 10, float(speed[idx]))           # Spalte J: v [m/s]
+                ws_cs.cell(r_cs, 10, float(speed[idx]))           # Spalte J: v (m/s)
                 ws_cs.cell(r_cs, 11, None)                        # Spalte K: BF
                 ws_cs.cell(r_cs, 12, None)                        # Spalte L: VT
                 ws_cs.cell(r_cs, 13, float(vo2_steady_abs[idx]))  # Spalte M: VO2
@@ -911,8 +911,8 @@ def create_hycys_excel_rad(
     ws["B20"] = diag_str if diag_str.upper().startswith("HYCYS") else f"HYCYS {diag_str}"
 
     # Sprinttest Laktatwerte (B26:B38 -> Ruhe 1..3 + 0..10 min)
-    if df_sprint_lac is not None and "Laktat [mmol/l]" in df_sprint_lac.columns:
-        lac_list = list(df_sprint_lac["Laktat [mmol/l]"].values)
+    if df_sprint_lac is not None and "Laktat (mmol/l)" in df_sprint_lac.columns:
+        lac_list = list(df_sprint_lac["Laktat (mmol/l)"].values)
         for idx in range(min(13, len(lac_list))):
             val = pd.to_numeric(lac_list[idx], errors="coerce")
             ws.cell(26 + idx, 2, float(val) if pd.notna(val) else None)
@@ -2109,10 +2109,10 @@ def render_ans_coaching_diagrams(
             y_title = "ANS"
         elif use_rel:
             v0, v1, v2, v3 = ans_rel_0, ans_rel_1, ans_rel_2, ans_rel_3
-            y_title = "ANS relativ [W/kg]"
+            y_title = "ANS relativ (W/kg)"
         else:
             v0, v1, v2, v3 = ans_abs_0, ans_abs_1, ans_abs_2, ans_abs_3
-            y_title = "ANS absolut [W]"
+            y_title = "ANS absolut (Watt)"
 
         step_vo2 = v1 - v0
         step_vla = v2 - v1
@@ -2189,7 +2189,7 @@ def render_ans_coaching_diagrams(
     # =========================================================================
     # DIAGRAMM 2 (RECHTS): SPINNENDIAGRAMM
     # Beim Laufen: 4 Variablen (VO2max, VLamax, ANS, Fettanteil - ohne Trennung ANS abs/rel)
-    # Beim Radfahren: 5 Variablen (VO2max, VLamax, ANS abs. [W], ANS rel. [W/kg], Fettanteil)
+    # Beim Radfahren: 5 Variablen (VO2max, VLamax, ANS abs. (Watt), ANS rel. (W/kg), Fettanteil)
     # =========================================================================
     with col_radar:
         st.markdown("#### Spinnendiagramm")
@@ -2587,8 +2587,8 @@ elif sportart == "Radsport":
         st.sidebar.caption(f"✅ Sprintdatei aktiv: `{uploaded_sprint.name}`")
 
     uploaded_spiro_raw = st.sidebar.file_uploader(
-        "Spirodatei VO2max Rampe (10s) hochladen (.xlsx)", 
-        type=["xlsx"], 
+        "Spirodatei VO2max Rampe (10s) hochladen (.xlsx, .csv)", 
+        type=["xlsx", "csv"], 
         key="spiro_rampe_key"
     )
     if uploaded_spiro_raw is not None:
@@ -2609,8 +2609,8 @@ elif sportart == "Radsport":
         st.sidebar.caption(f"✅ .fit-Datei aktiv: `{uploaded_fit.name}`")
 
     st.sidebar.caption(
-        "Original SRM-Ergometer Datei (.srm), Spirodatei (.xlsx) und VO2max Rampe (.fit) hochladen. "
-        "Power [W], Zeit und Trittfrequenz werden automatisch ausgelesen."
+        "Original SRM-Ergometer Datei (.srm), Spirodatei (.xlsx, .csv) und VO2max Rampe (.fit) hochladen. "
+        "Power (Watt), Zeit und Trittfrequenz werden automatisch ausgelesen."
     )
 
     if uploaded_sprint is not None and uploaded_sprint.name != st.session_state.get("last_uploaded_sprint"):
@@ -2923,7 +2923,7 @@ elif sportart == "Radsport":
                 default_lacs = [0.0] * len(times)
                 st.session_state.df_sprint_lac = pd.DataFrame({
                     "Messpunkt": times,
-                    "Laktat [mmol/l]": default_lacs
+                    "Laktat (mmol/l)": default_lacs
                 })
                 
             edited_sprint_lac = st.data_editor(
@@ -2934,7 +2934,7 @@ elif sportart == "Radsport":
                 height=500,
                 column_config={
                     "Messpunkt": st.column_config.TextColumn("Messpunkt", width="medium"),
-                    "Laktat [mmol/l]": st.column_config.NumberColumn("Laktat", min_value=0.0, max_value=25.0, step=0.01, format="%.2f", width="small")
+                    "Laktat (mmol/l)": st.column_config.NumberColumn("Laktat", min_value=0.0, max_value=25.0, step=0.01, format="%.2f", width="small")
                 },
                 key="sprint_lac_editor_key"
             )
@@ -2951,17 +2951,17 @@ elif sportart == "Radsport":
             st.markdown(f"""
             | Parameter | Auto (Excel) | Manuell |
             | :--- | :--- | :--- |
-            | **t_bel [s]** | {t_bel_auto:.1f} | {t_bel_manual:.1f} |
-            | **t_alak [s]** | {t_alak_auto:.1f} | {t_alak_manual:.1f} |
-            | **t_glyc [s]** | {t_glyc_auto:.1f} | {t_glyc_manual:.1f} |
+            | **t_bel (s)** | {t_bel_auto:.1f} | {t_bel_manual:.1f} |
+            | **t_alak (s)** | {t_alak_auto:.1f} | {t_alak_manual:.1f} |
+            | **t_glyc (s)** | {t_glyc_auto:.1f} | {t_glyc_manual:.1f} |
             """)
             
             col_t1, col_t2 = st.columns(2)
             with col_t1:
-                t_bel_manual_input = st.number_input("Manuelle t_bel [s]", value=float(st.session_state.t_bel_manual), step=0.1, format="%.1f")
+                t_bel_manual_input = st.number_input("Manuelle t_bel (s)", value=float(st.session_state.t_bel_manual), step=0.1, format="%.1f")
                 st.session_state.t_bel_manual = round(t_bel_manual_input, 1)
             with col_t2:
-                t_alak_manual_input = st.number_input("Manuelle t_alak [s]", value=float(st.session_state.t_alak_manual), step=0.1, format="%.1f")
+                t_alak_manual_input = st.number_input("Manuelle t_alak (s)", value=float(st.session_state.t_alak_manual), step=0.1, format="%.1f")
                 st.session_state.t_alak_manual = round(t_alak_manual_input, 1)
                     
             if "sprint_source_key" not in st.session_state and "saved_rad_sprint_source" in st.session_state:
@@ -2976,16 +2976,16 @@ elif sportart == "Radsport":
         # 3. Rampentest Expander (Default collapsed)
         with st.expander("Rampentest", expanded=False):
             st.subheader("Rampentest Parameter")
-            ppo_val_input = st.number_input("30s PPO [W]", value=int(round(float(st.session_state.ppo_val))), step=1, format="%d")
+            ppo_val_input = st.number_input("30s PPO (Watt)", value=int(round(float(st.session_state.ppo_val))), step=1, format="%d")
             st.session_state.ppo_val = float(ppo_val_input)
             
-            hfmax_val_input = st.number_input("max. Herzfrequenz [bpm]", value=int(round(float(st.session_state.hfmax_val))), step=1, format="%d")
+            hfmax_val_input = st.number_input("max. Herzfrequenz (bpm)", value=int(round(float(st.session_state.hfmax_val))), step=1, format="%d")
             st.session_state.hfmax_val = float(hfmax_val_input)
             
-            slope_val_input = st.number_input("Steigung lin. Reg. [bpm/W]", value=round(float(st.session_state.slope_val), 2), step=0.01, format="%.2f")
+            slope_val_input = st.number_input("Steigung lin. Reg. (bpm/Watt)", value=round(float(st.session_state.slope_val), 2), step=0.01, format="%.2f")
             st.session_state.slope_val = round(float(slope_val_input), 2)
             
-            intercept_val_input = st.number_input("Nullstelle lin. Reg. [bpm]", value=float(st.session_state.intercept_val), step=1.0, format="%.1f")
+            intercept_val_input = st.number_input("Nullstelle lin. Reg. (bpm)", value=float(st.session_state.intercept_val), step=1.0, format="%.1f")
             st.session_state.intercept_val = round(intercept_val_input, 1)
 
             st.subheader("VO2max Quellenvergleich")
@@ -3001,7 +3001,7 @@ elif sportart == "Radsport":
             override_rel = override_abs / weight if weight > 0 else 0.0
             
             st.markdown(f"""
-            | Quelle | Abs. [ml] | Rel. [ml/kg] |
+            | Quelle | Abs. [ml] | Rel. (ml/kg) |
             | :--- | :--- | :--- |
             | **Spiro (gemessen)** | {int(spiro_abs)} | {spiro_rel:.1f} |
             | **PPO (♂)** | {int(m_abs)} | {m_rel:.1f} |
@@ -3009,7 +3009,7 @@ elif sportart == "Radsport":
             | **Manuell (override)** | {int(override_abs)} | {override_rel:.1f} |
             """)
             
-            vo2_override_input = st.number_input("Manuelle VO2max [ml/min]", value=int(round(float(st.session_state.vo2_override))), step=50, format="%d")
+            vo2_override_input = st.number_input("Manuelle VO2max (ml/min)", value=int(round(float(st.session_state.vo2_override))), step=50, format="%d")
             st.session_state.vo2_override = float(vo2_override_input)
             
             if "vo2_source_rad_key" not in st.session_state and "saved_rad_vo2_source" in st.session_state:
@@ -3127,7 +3127,7 @@ elif sportart == "Radsport":
         t_glyc = float(st.session_state.t_glyc)
         
         # Extract Lactates from table
-        lac_vals = st.session_state.df_sprint_lac["Laktat [mmol/l]"].values
+        lac_vals = st.session_state.df_sprint_lac["Laktat (mmol/l)"].values
         ruhe_lacs = lac_vals[0:3]
         avg_rest_lac = np.mean(ruhe_lacs)
         post_lacs = lac_vals[3:]
@@ -3182,14 +3182,14 @@ elif sportart == "Radsport":
             # AE (Energy equivalent, kJ/L O2)
             ae = (((rq - 0.7) * 0.05094) * 100.0) + 19.6 if not np.isnan(rq) else np.nan
             
-            # EE gesamt [kcal/h]
+            # EE gesamt (kcal/h)
             vo2_abs_ss = vo2ss * weight
             ee_gesamt = ((vo2_abs_ss / 1000.0) * ae / 4.186) * 60.0 if not np.isnan(ae) else np.nan
             
-            # EE Fett [kcal/h]
+            # EE Fett (kcal/h)
             ee_fett = ee_gesamt * (fat_pct_capped / 100.0) if not np.isnan(ee_gesamt) and not np.isnan(fat_pct_capped) else np.nan
             
-            # EE KH [g/h]
+            # EE KH (g/h)
             ee_kh_g = (ee_gesamt * (kh_pct_capped / 100.0)) / 4.063 if not np.isnan(ee_gesamt) and not np.isnan(kh_pct_capped) else np.nan
             
             # HR
@@ -3245,7 +3245,7 @@ elif sportart == "Radsport":
         # MAP (max. Leistung)
         map_val = (abs_vo2max - weight * vo2_rest) / ks4
         
-        # Match-Schwelle (KH-Match): power where ee_kh_g matches carb intake [g/h]
+        # Match-Schwelle (KH-Match): power where ee_kh_g matches carb intake (g/h)
         if "kh_match_g_h_rad" not in st.session_state:
             st.session_state["kh_match_g_h_rad"] = 90
         _rad_vm_cur = st.session_state.get("rad_view_mode", "🛠️ Diagnostik & Feineinstellung")
@@ -3525,8 +3525,8 @@ elif sportart == "Radsport":
                         annotation_font=dict(size=11, color="#FFB938"),
                     )
                     fig_sprint.update_layout(
-                        xaxis_title="Zeit [Sekunden]",
-                        yaxis_title="Leistung [Watt]",
+                        xaxis_title="Zeit (Sekunden)",
+                        yaxis_title="Leistung (Watt)",
                         height=460,
                         margin=dict(l=45, r=35, t=20, b=40),
                         plot_bgcolor='#F5F5F7',
@@ -3537,10 +3537,11 @@ elif sportart == "Radsport":
                     st.info("ℹ️ Keine Sprint-Rohdaten hochgeladen. Es wird die standardmäßig konfigurierte Belastungsdauer verwendet.")
 
             with col_sprint_2:
+                _c = lambda s: s.replace(".", ",")
                 _plateau_row_html = (
                     f'<tr style="border-bottom: 1px solid #F5F5F7; color:#9E9898; font-size:0.85em;">'
                     f'<td style="padding: 4px 0;" colspan="2">Leistungsplateau am Ende (&gt; {SPRINT_PLATEAU_MIN_POINTS} gleiche Werte) '
-                    f'ab {t_bel:.1f} s nicht gewertet (Aufzeichnung bis {float(max(st.session_state.sprint_times)):.1f} s)</td></tr>'
+                    f'ab {_c(f"{t_bel:.1f}")} s nicht gewertet (Aufzeichnung bis {_c(f"{float(max(st.session_state.sprint_times)):.1f}")} s)</td></tr>'
                     if (st.session_state.get("sprint_times") and float(max(st.session_state.sprint_times)) > t_bel + 0.05)
                     else ""
                 )
@@ -3548,22 +3549,22 @@ elif sportart == "Radsport":
                     '<div style="border: 1px solid #F5F5F7; border-radius: 8px; padding: 15px; background-color: #F5F5F7; color: #000000;">'
                     '<h4 style="margin-top:0; color: #000000;">Dauer der Phasen</h4>'
                     '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{t_bel:.1f} s</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{_c(f"{t_bel:.1f}")} s</td></tr>'
                     f'{_plateau_row_html}'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{t_alak:.1f} s</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #CDB663;"><td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{t_glyc:.1f} s</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{_c(f"{t_alak:.1f}")} s</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #CDB663;"><td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{_c(f"{t_glyc:.1f}")} s</b></td></tr>'
                     '</table>'
                     '<h4 style="margin-top: 15px; color: #000000;">Laktat-Differenz</h4>'
                     '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{avg_rest_lac:.2f} mmol/l</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{max_post_lac:.2f} mmol/l</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{(max_post_lac - avg_rest_lac):.2f} mmol/l</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{_c(f"{avg_rest_lac:.2f}")} mmol/l</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{_c(f"{max_post_lac:.2f}")} mmol/l</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{_c(f"{(max_post_lac - avg_rest_lac):.2f}")} mmol/l</b></td></tr>'
                     '</table>'
                     '<h4 style="margin-top:15px; margin-bottom:5px; color: #000000;">VLamax Berechnung</h4>'
                     '<div style="font-family: Sora, sans-serif; font-size:13px; background-color:#FFFFFF; padding:10px; border-radius:4px; border: 1px solid #F5F5F7; text-align:center; color: #000000;">'
                     'VLamax = &Delta;La / t_glyc <br>'
-                    f'VLamax = {max_post_lac - avg_rest_lac:.2f} / {t_glyc:.1f} <br>'
-                    f'<b>VLamax = {vlamax:.3f} mmol/l/s</b>'
+                    f'VLamax = {_c(f"{max_post_lac - avg_rest_lac:.2f}")} / {_c(f"{t_glyc:.1f}")} <br>'
+                    f'<b>VLamax = {_c(f"{vlamax:.3f}")} mmol/l/s</b>'
                     '</div>'
                     '</div>'
                 )
@@ -3773,7 +3774,7 @@ elif sportart == "Radsport":
                     x=p_vals_r, y=ee_tot_r,
                     mode='lines',
                     line=dict(color='#636362', width=3),
-                    name='Gesamtenergieverbrauch [kcal/h]',
+                    name='Gesamtenergieverbrauch (kcal/h)',
                     customdata=custom_rad_hover,
                     hovertemplate=(
                         "<b>Leistung: %{customdata[0]} W (%{customdata[1]} W/kg)</b><br>"
@@ -3788,7 +3789,7 @@ elif sportart == "Radsport":
                     x=p_vals_r, y=ee_fat_r,
                     mode='lines',
                     line=dict(color='#2CB7C1', width=3),
-                    name='Fett: Version 1 - HYCYS Berechnung (Mader) [kcal/h]',
+                    name='Fett: Version 1 - HYCYS Berechnung (Mader) (kcal/h)',
                     hoverinfo='skip',
                     yaxis='y'
                 ))
@@ -3796,7 +3797,7 @@ elif sportart == "Radsport":
                     x=p_vals_r, y=kh_g_r,
                     mode='lines',
                     line=dict(color='#CDB663', width=3),
-                    name='KH: Version 1 - HYCYS Berechnung (Mader) [g/h]',
+                    name='KH: Version 1 - HYCYS Berechnung (Mader) (g/h)',
                     hoverinfo='skip',
                     yaxis='y2'
                 ))
@@ -3838,7 +3839,7 @@ elif sportart == "Radsport":
                         y=galibier_rad["ee_fat"],
                         mode="lines",
                         line=dict(color="#4497C7", width=3, dash="dot"),
-                        name="Fett: Version 2 - Galibier (AI Diagnostics) [kcal/h]",
+                        name="Fett: Version 2 - Galibier (AI Diagnostics) (kcal/h)",
                         customdata=_v2_rad_hover,
                         hovertemplate="Fett (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
                         yaxis="y",
@@ -3848,7 +3849,7 @@ elif sportart == "Radsport":
                         y=galibier_rad["kh_g"],
                         mode="lines",
                         line=dict(color="#FFB938", width=3, dash="dot"),
-                        name="KH: Version 2 - Galibier (AI Diagnostics) [g/h]",
+                        name="KH: Version 2 - Galibier (AI Diagnostics) (g/h)",
                         customdata=_v2_rad_hover,
                         hovertemplate="KH (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
                         yaxis="y2",
@@ -3913,16 +3914,16 @@ elif sportart == "Radsport":
                         font=dict(size=13, color="#636362", family="Sora"),
                     )
                 fig_met_u.update_layout(
-                    xaxis=dict(title="Leistung [Watt]", range=[0, int(p_vals_r[-1])], gridcolor="#F5F5F7"),
+                    xaxis=dict(title="Leistung (Watt)", range=[0, int(p_vals_r[-1])], gridcolor="#F5F5F7"),
                     yaxis=dict(
-                        title=dict(text="Energie [kcal/h]", font=dict(color="#636362")),
+                        title=dict(text="Energieverbrauch (kcal/h)", font=dict(color="#636362")),
                         tickfont=dict(color="#636362"),
                         tickformat=".0f",
                         range=[0, float(np.max(ee_tot_r)) * 1.12],
                         gridcolor="#F5F5F7",
                     ),
                     yaxis2=dict(
-                        title=dict(text="Kohlenhydratverbrauch [g/h]", font=dict(color="#CDB663")),
+                        title=dict(text="Kohlenhydrat-Verbrauch (g/h)", font=dict(color="#CDB663")),
                         tickfont=dict(color="#CDB663"),
                         tickformat=".0f",
                         range=[0, float(np.max(kh_g_r)) * 1.12],
@@ -4025,12 +4026,12 @@ elif sportart == "Radsport":
         df_zones_rad_ui = pd.DataFrame([
             {
                 "Trainingsbereich": zn,
-                "Leistung min [W]": p_min,
-                "Leistung max [W]": p_max,
-                "Leistung Ziel [W]": p_zl,
-                "HF min [bpm]": hr_mn,
-                "HF max [bpm]": hr_mx,
-                "HF Ziel [bpm]": hr_zl,
+                "Leistung min (Watt)": p_min,
+                "Leistung max (Watt)": p_max,
+                "Leistung Ziel (Watt)": p_zl,
+                "HF min (bpm)": hr_mn,
+                "HF max (bpm)": hr_mx,
+                "HF Ziel (bpm)": hr_zl,
             }
             for (zn, p_min, p_max, p_zl, hr_mn, hr_mx, hr_zl) in zones_rad_ui
         ])
@@ -4047,18 +4048,18 @@ elif sportart == "Radsport":
                     if not rows.empty:
                         row_data = rows.iloc[0]
                         df_table_rows.append({
-                            'Leistung [W]': p,
-                            'VO2ss [ml/min/kg]': round(row_data['vo2ss'], 1) if not np.isnan(row_data['vo2ss']) else "-",
-                            'VLass [mmol/l/min]': round(row_data['vlass'], 3) if not np.isnan(row_data['vlass']) else "-",
-                            'VLaoxmax [mmol/l/min]': round(row_data['vlaoxmax'], 3) if not np.isnan(row_data['vlaoxmax']) else "-",
-                            'Pyruvatdefizit [mmol/l/min]': round(row_data['pyruvat_def'], 3) if not np.isnan(row_data['pyruvat_def']) else "-",
-                            'KH-Anteil [%]': f"{round(row_data['kh_pct'], 1)}%" if not np.isnan(row_data['kh_pct']) else "-",
-                            'Fett-Anteil [%]': f"{round(row_data['fat_pct'], 1)}%" if not np.isnan(row_data['fat_pct']) else "-",
+                            'Leistung (Watt)': p,
+                            'VO2ss (ml/min/kg)': round(row_data['vo2ss'], 1) if not np.isnan(row_data['vo2ss']) else "-",
+                            'VLass (mmol/l/min)': round(row_data['vlass'], 3) if not np.isnan(row_data['vlass']) else "-",
+                            'VLaoxmax (mmol/l/min)': round(row_data['vlaoxmax'], 3) if not np.isnan(row_data['vlaoxmax']) else "-",
+                            'Pyruvatdefizit (mmol/l/min)': round(row_data['pyruvat_def'], 3) if not np.isnan(row_data['pyruvat_def']) else "-",
+                            'KH-Anteil (%)': f"{round(row_data['kh_pct'], 1)}%" if not np.isnan(row_data['kh_pct']) else "-",
+                            'Fett-Anteil (%)': f"{round(row_data['fat_pct'], 1)}%" if not np.isnan(row_data['fat_pct']) else "-",
                             'kalk. RQ': round(row_data['rq'], 3) if not np.isnan(row_data['rq']) else "-",
-                            'EE gesamt [kcal/h]': int(round(row_data['ee_gesamt'], 0)) if not np.isnan(row_data['ee_gesamt']) else "-",
-                            'EE Fett [kcal/h]': int(round(row_data['ee_fett'], 0)) if not np.isnan(row_data['ee_fett']) else "-",
-                            'KH-Verbrauch [g/h]': round(row_data['ee_kh_g'], 1) if not np.isnan(row_data['ee_kh_g']) else "-",
-                            'HF [bpm]': f"{int(round(row_data['hr'], 0))}" if not np.isnan(row_data['hr']) else "-"
+                            'EE gesamt (kcal/h)': int(round(row_data['ee_gesamt'], 0)) if not np.isnan(row_data['ee_gesamt']) else "-",
+                            'EE Fett (kcal/h)': int(round(row_data['ee_fett'], 0)) if not np.isnan(row_data['ee_fett']) else "-",
+                            'KH-Verbrauch (g/h)': round(row_data['ee_kh_g'], 1) if not np.isnan(row_data['ee_kh_g']) else "-",
+                            'HF (bpm)': f"{int(round(row_data['hr'], 0))}" if not np.isnan(row_data['hr']) else "-"
                         })
                 render_centered_html_table(pd.DataFrame(df_table_rows))
 
@@ -4284,7 +4285,7 @@ test_types = [
 ]
 
 # 1. Upload (Spiro file mit In-Memory-Cache für Sportart-Wechsel)
-uploaded_file_raw = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx)", type=["xlsx"], key="uploaded_file_key")
+uploaded_file_raw = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx, .csv)", type=["xlsx", "csv"], key="uploaded_file_key")
 if uploaded_file_raw is not None:
     st.session_state["cached_lauf_spiro_file"] = CachedUploadedFile(uploaded_file_raw.getvalue(), uploaded_file_raw.name)
 uploaded_file = uploaded_file_raw or st.session_state.get("cached_lauf_spiro_file")
@@ -4297,7 +4298,7 @@ separate_ramp = st.sidebar.checkbox("Stufe und Rampe getrennt", key="separate_ra
 st.session_state["saved_separate_ramp_lauf"] = separate_ramp
 uploaded_ramp = None
 if separate_ramp:
-    uploaded_ramp_raw = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx)", type=["xlsx"], key="uploaded_ramp_key")
+    uploaded_ramp_raw = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx, .csv)", type=["xlsx", "csv"], key="uploaded_ramp_key")
     if uploaded_ramp_raw is not None:
         st.session_state["cached_lauf_ramp_file"] = CachedUploadedFile(uploaded_ramp_raw.getvalue(), uploaded_ramp_raw.name)
     uploaded_ramp = uploaded_ramp_raw or st.session_state.get("cached_lauf_ramp_file")
@@ -4985,7 +4986,7 @@ def calculate_vlamax_for_v(v_thresh, rel_vo2max, speed_arr, vo2_steady_abs, vco2
 def calculate_laufokonomie_hycys(vo2_abs, vco2_abs, weight, speed_ms):
     """
     Einzelwert-Hilfsfunktion (wird nicht mehr direkt für die HYCYS-Methodik verwendet).
-    Berechnet vereinfachte LÖ = VO2ss_rel / v [m/s].
+    Berechnet vereinfachte LÖ = VO2ss_rel / v (m/s).
     Für die exakte HYCYS-Methodik bitte calculate_laufokonomie_hycys_stages() verwenden.
     """
     if weight <= 0 or speed_ms <= 0 or vo2_abs <= 0:
@@ -5005,14 +5006,14 @@ def calculate_laufokonomie_hycys_stages(speeds_arr, vo2_abs_arr, vco2_abs_arr, w
       2. Lineare Regression (SLOPE/INTERCEPT) zwischen je 2 aufeinanderfolgenden Stufen
       3. LÖ[i] = (SLOPE * speed_dm_s[i] + INTERCEPT) * 100 / weight
 
-    Gibt eine Liste von LÖ-Werten zurück [ml/min/kg/(m/s)],
+    Gibt eine Liste von LÖ-Werten zurück (ml/min/kg/(m/s)),
     überschwellige Stufen (v > v_thresh) geben None zurück.
     """
     n = len(speeds_arr)
     if n < 2 or weight <= 0:
         return [None] * n
 
-    vo2_rest = 3.5 * weight  # Ruhe-VO2 [ml/min]
+    vo2_rest = 3.5 * weight  # Ruhe-VO2 (ml/min)
     b19 = 21.1               # kcal/L O2 bei RQ=1
 
     # AC-Werte berechnen (inkl. der ersten Stufe unmittelbar über v_thresh für die SLOPE-Formel wie in HYCYS Excel)
@@ -5236,7 +5237,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     try:
         if not df_res.empty:
             ans_row = df_res.iloc[[0]]
-            vla_raw = ans_row.iloc[0].get('VLamax [mmol/l/s]', 0.6)
+            vla_raw = ans_row.iloc[0].get('VLamax (mmol/l/s)', 0.6)
             if pd.notna(vla_raw) and vla_raw != 'N/A' and 'bitte' not in str(vla_raw).lower():
                 vla_val = float(vla_raw)
     except:
@@ -5631,19 +5632,19 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax2.text(0.36, 0.40, 'Laktatabbau', color='#2CB7C1', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
         ax2.text(0.75, 0.29, 'Laktatproduktion', color='#CDB663', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
 
-    ax.set_ylabel(r'$\mathbf{VO_2}$ [ml/min]', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_ylabel(r'$\mathbf{VO_2}$ (ml/min)', color='#636362', fontsize=7, fontweight='bold')
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{int(round(x)):,}".replace(",", ".")))
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2)
     ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
 
-    ax2.set_ylabel('Laktatkinetik [mmol/l/min]', color='#2CB7C1', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik (mmol/l/min)', color='#2CB7C1', fontsize=7, fontweight='bold')
     ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{x:.1f}".replace(".", ",")))
     ax2.tick_params(axis='y', labelcolor='#2CB7C1', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2 in ax2.get_yticklabels():
         lbl_y2.set_color('#2CB7C1')
     
-    ax.set_xlabel('Geschwindigkeit [m/s]', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=7, fontweight='bold')
     ax.set_xlim(v_start, v_plot_end)
     if len(stage_speeds_pdf) > 0:
         ax.set_xticks(stage_speeds_pdf)
@@ -5732,7 +5733,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     ax.set_ylim(5, 15)
     ax.set_yticks([5, 7, 9, 11, 13, 15])
     ax.set_ylabel('Laufökonomie', color='#636362', fontsize=6.5, fontweight='bold')
-    ax.set_xlabel('Geschwindigkeit [m/s]', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=6.5, fontweight='bold')
     ax.tick_params(axis='both', labelcolor='#636362', labelsize=5.5, width=1.2)
     for label in ax.get_xticklabels(): label.set_weight('bold')
     for label in ax.get_yticklabels(): label.set_weight('bold')
@@ -5814,8 +5815,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     for label in ax.get_xticklabels(): label.set_weight('bold'); label.set_size(5.5)
     for label in ax.get_yticklabels(): label.set_weight('bold'); label.set_size(5.5)
-    ax.set_xlabel('Marathon-Zielzeit [h:mm]', color='#636362', fontsize=6.5, fontweight='bold')
-    ax.set_ylabel('Verbesserung Laufökonomie [%]', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_xlabel('Marathon-Zielzeit (h:mm)', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_ylabel('Verbesserung Laufökonomie (%)', color='#636362', fontsize=6.5, fontweight='bold')
     ax.tick_params(axis='both', labelcolor='#636362', width=1.2)
     for s in ax.spines.values(): s.set_color('#636362'); s.set_linewidth(1.2)
     ax.grid(True, axis='x', linestyle='-', linewidth=0.8, color='#F5F5F7')
@@ -5936,8 +5937,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     # Energetik chart matching original HYCYS PDF Page 4 1:1
     fig, ax = plt.subplots(figsize=(6.0, 3.2), dpi=300)
-    ax.set_xlabel('Geschwindigkeit [m/s]', color='#636362', fontsize=7, fontweight='bold')
-    ax.set_ylabel('Energie [kcal/h]', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_ylabel('Energieverbrauch (kcal/h)', color='#636362', fontsize=7, fontweight='bold')
     
     v_start = float(stage_speeds_pdf[0]) if len(stage_speeds_pdf) > 0 else 2.5
     v_end = float(stage_speeds_pdf[-1]) if len(stage_speeds_pdf) > 0 else 4.5
@@ -5950,7 +5951,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax.set_xticklabels([f"{v:.1f}".replace(".", ",") if _all_1dec_e else f"{v:.2f}".replace(".", ",") for v in stage_speeds_pdf])
     
     ax2 = ax.twinx()
-    ax2.set_ylabel('Kohlenhydratverbrauch [g/h]', color='#CDB663', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#CDB663', fontsize=7, fontweight='bold')
     
     if has_spiro and fatmax_speed is not None:
         vis_mask = (v_grid >= x_lo - 1e-6) & (v_grid <= x_hi + 1e-6)
@@ -6058,7 +6059,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{int(round(x)):,}".replace(",", ".")))
     ax.tick_params(axis='both', labelcolor='#636362', labelsize=6, width=1.2)
-    ax2.set_ylabel('Kohlenhydratverbrauch [g/h]', color='#636362', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#636362', fontsize=7, fontweight='bold')
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2_e in ax2.get_yticklabels():
         lbl_y2_e.set_color('#636362')
@@ -6093,13 +6094,13 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     
     radar_cats = ['VO2max', 'Fettanteil', 'Laufökonomie', 'ANS', 'Fatmax', 'KH-Match', 'VLamax']
     radar_labels = [
-        'VO2max [ml/min/kg]',
-        'Fettanteil [%]',
-        'Laufökonomie [ml/min/kg*m/s]',
-        'ANS [m/s]',
-        'Fatmax [m/s]',
-        'KH-Match [m/s]',
-        'VLamax [mmol/l/s]'
+        'VO2max (ml/min/kg)',
+        'Fettanteil (%)',
+        'Laufökonomie (ml/min/kg*m/s)',
+        'ANS (m/s)',
+        'Fatmax (m/s)',
+        'KH-Match (m/s)',
+        'VLamax (mmol/l/s)'
     ]
     N = len(radar_cats)
     # Excel Radar Chart: Kategorie 0 (VO2max) startet oben bei 90° und läuft im Uhrzeigersinn!
@@ -6269,8 +6270,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     draw_text(99.3, 497.0, "Trainingsbereich", size=9.0, font_style='B', color=c_dark_grey)
     draw_text(254.8, 497.0, "Geschwindigkeit", size=9.0, font_style='B', color=c_dark_grey)
     draw_text(417.4, 497.0, "Herzfrequenz", size=9.0, font_style='B', color=c_dark_grey)
-    draw_text(275.3, 510.7, "[min/km]", size=8.3, color=c_dark_grey)
-    draw_text(435.8, 510.7, "[bpm]", size=8.3, color=c_dark_grey)
+    draw_text(275.3, 510.7, "(min/km)", size=8.3, color=c_dark_grey)
+    draw_text(435.8, 510.7, "(bpm)", size=8.3, color=c_dark_grey)
     
     draw_text(231.8, 523.9, "min", size=8.3, font_style='B', color=c_dark_grey)
     draw_text(282.6, 523.9, "max", size=8.3, font_style='B', color=c_dark_grey)
@@ -6421,10 +6422,10 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     _is_3min_proto = (test_type == "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)") or (_cur_stufendauer <= 3.5)
     steady_fenster = 90 if _is_3min_proto else 120      # 90s für 3min-Stufen, 120s für 5min-Stufen
     vo2_steady_values = []
-    vo2_steady_abs = []      # absoluter VO2-Steady-State [ml/min] je Stufe
-    vco2_steady_abs = []     # absoluter VCO2-Steady-State [ml/min] je Stufe
-    spiro_fett_steady_kcal_h = []  # gemessener Fettverbrauch [kcal/h] je Stufe aus Spiro
-    spiro_kh_steady_g_h = []       # gemessener KH-Verbrauch [g/h] je Stufe aus Spiro
+    vo2_steady_abs = []      # absoluter VO2-Steady-State (ml/min) je Stufe
+    vco2_steady_abs = []     # absoluter VCO2-Steady-State (ml/min) je Stufe
+    spiro_fett_steady_kcal_h = []  # gemessener Fettverbrauch (kcal/h) je Stufe aus Spiro
+    spiro_kh_steady_g_h = []       # gemessener KH-Verbrauch (g/h) je Stufe aus Spiro
     window_coords = []
     spiro_df = pd.DataFrame()
 
@@ -6677,7 +6678,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             row['min/km'] = ""
             row['Laktat'] = ""
             row['HF'] = ""
-            row['VLamax [mmol/l/s]'] = ""
+            row['VLamax (mmol/l/s)'] = ""
         else:
             row['m/s'] = round(res['v'], 2)
             row['min/km'] = format_pace_mmss(res['v'])
@@ -6694,12 +6695,12 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 row['HF'] = "-"
             
             if not check_lauftest_lactate(edited_df):
-                row['VLamax [mmol/l/s]'] = "Bitte Laktatwerte prüfen"
+                row['VLamax (mmol/l/s)'] = "Bitte Laktatwerte prüfen"
             elif uploaded_file is None and "lauftest_spiro_df" not in st.session_state and vo2max_override == 0:
-                row['VLamax [mmol/l/s]'] = "Bitte lade eine Spirodatei hoch"
+                row['VLamax (mmol/l/s)'] = "Bitte lade eine Spirodatei hoch"
             else:
                 vla, _, _ = calculate_vlamax_for_v(res['v'], rel_vo2max, speed, vo2_steady_abs, vco2_steady_abs, weight)
-                row['VLamax [mmol/l/s]'] = f"{vla:.2f}" if vla is not None else "N/A"
+                row['VLamax (mmol/l/s)'] = f"{vla:.2f}" if vla is not None else "N/A"
                 
         df_res_list.append(row)
 
@@ -6730,7 +6731,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 ans_pace_str = f"{int(p_s // 60)}:{int(p_s % 60):02d}"
                 
             hf_ans_val = selected_row.iloc[0]['HF']
-            vla_raw = selected_row.iloc[0]['VLamax [mmol/l/s]']
+            vla_raw = selected_row.iloc[0]['VLamax (mmol/l/s)']
             vla_display = str(vla_raw).replace('.', ',') if isinstance(vla_raw, (int, float)) else str(vla_raw)
             if pd.notna(vla_raw) and vla_raw != 'N/A' and 'bitte' not in str(vla_raw).lower():
                 try:
@@ -7120,11 +7121,11 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     "Schwelle": r_s["Modell"],
                     "km/h": fmt_kmh(r_s["v"]),
                     "min/km": str(r_s["min/km"]),
-                    "Laktat": fmt_1_decimal(r_s["Laktat"]),
-                    "HF": fmt_int(r_s["HF"]),
+                    "Laktat (mmol/l)": fmt_1_decimal(r_s["Laktat"]),
+                    "HF (bpm)": fmt_int(r_s["HF"]),
                 }
                 if not is_lauf_pres:
-                    row_s_dict["VLamax [mmol/l/s]"] = fmt_2_decimals(r_s["VLamax [mmol/l/s]"])
+                    row_s_dict["VLamax (mmol/l/s)"] = fmt_2_decimals(r_s["VLamax (mmol/l/s)"])
                 schwellen_rows_fmt.append(row_s_dict)
             df_schwellen_fmt = pd.DataFrame(schwellen_rows_fmt)
             render_centered_html_table(df_schwellen_fmt, highlight_first_row=(not is_lauf_pres))
@@ -7135,8 +7136,8 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     "Schwelle": ("LT1" if use_lt_model else "Aerobe Schwelle"),
                     "km/h": fmt_kmh(v_ltp1_val),
                     "min/km": format_pace_mmss(v_ltp1_val),
-                    "Laktat": fmt_1_decimal(lac_ltp1_val),
-                    "HF": fmt_int(hf_ltp1_val),
+                    "Laktat (mmol/l)": fmt_1_decimal(lac_ltp1_val),
+                    "HF (bpm)": fmt_int(hf_ltp1_val),
                 }])
                 render_centered_html_table(df_ltp1_only, highlight_first_row=False)
 
@@ -7305,7 +7306,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         textfont=dict(size=10, color="#000000", family="Sora"),
                         customdata=[format_pace_mmss(float(v)) for v in speed_hr_valid],
                         hovertemplate="Stufe: %{customdata} min/km<br>HF: %{y:.0f} bpm<extra></extra>",
-                        name="Herzfrequenz [bpm]",
+                        name="Herzfrequenz (bpm)",
                         yaxis="y2",
                         showlegend=False,
                     )
@@ -7341,14 +7342,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     )
             layout_lak_kwargs = dict(
                 xaxis=dict(
-                    title="Geschwindigkeit [min/km]",
+                    title="Geschwindigkeit (min/km)",
                     tickmode="array" if len(stage_tickvals) > 0 else "auto",
                     tickvals=stage_tickvals if len(stage_tickvals) > 0 else None,
                     ticktext=stage_ticktext if len(stage_tickvals) > 0 else None,
                     gridcolor="#F5F5F7",
                 ),
                 yaxis=dict(
-                    title="Laktat [mmol/l]",
+                    title="Laktat (mmol/l)",
                     range=[0.0, max_lac_plot * 1.18],
                     tickformat=".0f",
                     gridcolor="#F5F5F7",
@@ -7372,7 +7373,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 min_hr_ui = float(np.min(hr_valid_vals))
                 max_hr_ui = float(np.max(hr_valid_vals))
                 layout_lak_kwargs["yaxis2"] = dict(
-                    title=dict(text="Herzfrequenz [bpm]", font=dict(color="#FFB938")),
+                    title=dict(text="Herzfrequenz (bpm)", font=dict(color="#FFB938")),
                     tickfont=dict(color="#FFB938"),
                     tickformat=".0f",
                     overlaying="y",
@@ -7670,14 +7671,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
             fig_stoff = go.Figure()
 
-            # Kurve 1: Gesamtenergieverbrauch [kcal/h] (Linke Y-Achse)
+            # Kurve 1: Gesamtenergieverbrauch (kcal/h) (Linke Y-Achse)
             fig_stoff.add_trace(
                 go.Scatter(
                     x=v_vis_e,
                     y=ee_vis_e,
                     mode="lines",
                     line=dict(color="#636362", width=3),
-                    name="Gesamtenergieverbrauch [kcal/h]",
+                    name="Gesamtenergieverbrauch (kcal/h)",
                     customdata=custom_hover_e,
                     hovertemplate=(
                         "<b>Pace: %{customdata[0]} min/km (%{customdata[1]} km/h)</b><br>"
@@ -7690,27 +7691,27 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 )
             )
 
-            # Kurve 2: Fettverbrennung [kcal/h] (Linke Y-Achse)
+            # Kurve 2: Fettverbrennung (kcal/h) (Linke Y-Achse)
             fig_stoff.add_trace(
                 go.Scatter(
                     x=v_vis_e,
                     y=fat_kcal_vis_e,
                     mode="lines",
                     line=dict(color="#2CB7C1", width=3),
-                    name="Fett: Version 1 - HYCYS Berechnung (Mader) [kcal/h]",
+                    name="Fett: Version 1 - HYCYS Berechnung (Mader) (kcal/h)",
                     hoverinfo="skip",
                     yaxis="y",
                 )
             )
 
-            # Kurve 3: Kohlenhydratverbrauch [g/h] (Rechte Y-Achse)
+            # Kurve 3: Kohlenhydrat-Verbrauch (g/h) (Rechte Y-Achse)
             fig_stoff.add_trace(
                 go.Scatter(
                     x=v_vis_e,
                     y=kh_g_vis_e,
                     mode="lines",
                     line=dict(color="#CDB663", width=3),
-                    name="KH: Version 1 - HYCYS Berechnung (Mader) [g/h]",
+                    name="KH: Version 1 - HYCYS Berechnung (Mader) (g/h)",
                     hoverinfo="skip",
                     yaxis="y2",
                 )
@@ -7769,7 +7770,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         y=_v2_fat_vis,
                         mode="lines",
                         line=dict(color="#4497C7", width=3, dash="dot"),
-                        name="Fett: Version 2 - Galibier (AI Diagnostics) [kcal/h]",
+                        name="Fett: Version 2 - Galibier (AI Diagnostics) (kcal/h)",
                         customdata=_v2_lauf_hover,
                         hovertemplate="Fett (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
                         yaxis="y",
@@ -7781,7 +7782,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         y=_v2_kh_g_vis,
                         mode="lines",
                         line=dict(color="#FFB938", width=3, dash="dot"),
-                        name="KH: Version 2 - Galibier (AI Diagnostics) [g/h]",
+                        name="KH: Version 2 - Galibier (AI Diagnostics) (g/h)",
                         customdata=_v2_lauf_hover,
                         hovertemplate="KH (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
                         yaxis="y2",
@@ -7822,14 +7823,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         [f"{int(round(val * 4.063))}" for val in _sp_k_unique],
                     ])
 
-                    # Kurve 4: Gemessener Fettstoffwechsel aus Spiro [kcal/h] (Linke Y-Achse)
+                    # Kurve 4: Gemessener Fettstoffwechsel aus Spiro (kcal/h) (Linke Y-Achse)
                     fig_stoff.add_trace(
                         go.Scatter(
                             x=_sp_v_smooth,
                             y=_sp_f_smooth,
                             mode="lines",
                             line=dict(color="#2CB7C1", width=3, dash="dash"),
-                            name="Fett: Version 3 - Gemessen Spiro [kcal/h]",
+                            name="Fett: Version 3 - Gemessen Spiro (kcal/h)",
                             customdata=_sp_custom_smooth,
                             hovertemplate="Fett (Version 3 - Gemessen Spiro): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h)<extra></extra>",
                             yaxis="y",
@@ -7849,14 +7850,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         )
                     )
 
-                    # Kurve 5: Gemessener Kohlenhydratverbrauch aus Spiro [g/h] (Rechte Y-Achse)
+                    # Kurve 5: Gemessener Kohlenhydratverbrauch aus Spiro (g/h) (Rechte Y-Achse)
                     fig_stoff.add_trace(
                         go.Scatter(
                             x=_sp_v_smooth,
                             y=_sp_k_smooth,
                             mode="lines",
                             line=dict(color="#CDB663", width=3, dash="dash"),
-                            name="KH: Version 3 - Gemessen Spiro [g/h]",
+                            name="KH: Version 3 - Gemessen Spiro (g/h)",
                             customdata=_sp_custom_smooth,
                             hovertemplate="KH (Version 3 - Gemessen Spiro): <b>%{customdata[2]} g/h KH</b> (%{customdata[3]} kcal/h)<extra></extra>",
                             yaxis="y2",
@@ -7953,21 +7954,21 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
             fig_stoff.update_layout(
                 xaxis=dict(
-                    title="Pace [min/km]",
+                    title="Pace (min/km)",
                     range=[float(v_vis_e[0]), float(v_vis_e[-1])],
                     tickvals=list(tick_v_vals),
                     ticktext=tick_v_texts,
                     gridcolor="#F5F5F7",
                 ),
                 yaxis=dict(
-                    title=dict(text="Energie [kcal/h]", font=dict(color="#636362")),
+                    title=dict(text="Energieverbrauch (kcal/h)", font=dict(color="#636362")),
                     tickfont=dict(color="#636362"),
                     tickformat=".0f",
                     range=[0.0, max_ee_y],
                     gridcolor="#F5F5F7",
                 ),
                 yaxis2=dict(
-                    title=dict(text="Kohlenhydratverbrauch [g/h]", font=dict(color="#CDB663")),
+                    title=dict(text="Kohlenhydrat-Verbrauch (g/h)", font=dict(color="#CDB663")),
                     tickfont=dict(color="#CDB663"),
                     tickformat=".0f",
                     range=[0.0, max_kh_y],
@@ -7991,7 +7992,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     except Exception:
         pass
 
-    # LAUFÖKONOMIE SECTION (über den Trainingsbereichen; standardmäßig nur RE [l/km], ohne m/s)
+    # LAUFÖKONOMIE SECTION (über den Trainingsbereichen; standardmäßig nur RE (l/km), ohne m/s)
     if not spiro_df.empty and len(vo2_steady_abs) > 0 and any(v > 0 for v in vo2_steady_abs):
         st.markdown("---")
         st.subheader("Laufökonomie")
@@ -8078,7 +8079,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 for r in valid_rows:
                     re_ffm_v = r['re_ml_ffm_km']
                     row_dict = {
-                        'Pace [min/km]': r['pace'],
+                        'Pace (min/km)': r['pace'],
                         'ml/FFM/km':     f"{re_ffm_v:.1f}".replace('.', ',') if re_ffm_v is not None else '-',
                     }
                     if "ml/min/kg/(m/s)" in optional_re_units:
@@ -8285,9 +8286,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     barmode="group",
                     bargap=0.25,
                     bargroupgap=0.10,
-                    xaxis=dict(title="Pace [min/km]"),
+                    xaxis=dict(title="Pace (min/km)"),
                     yaxis=dict(
-                        title=dict(text="RE [L O₂ / km]", font=dict(color="#000000")),
+                        title=dict(text="RE (l O₂ / km)", font=dict(color="#000000")),
                         range=[min_bar_y, max_bar_y * 1.18],
                         gridcolor="rgba(0,0,0,0.08)",
                     ),
@@ -8339,7 +8340,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     ))
                 
                 fig2.update_layout(
-                    xaxis=dict(title=dict(text="Zeit (s)")),
+                    xaxis=dict(title=dict(text="Zeit (Sekunden)")),
                     yaxis=dict(title=dict(text="VO2 (ml/min)")),
                     shapes=shapes,
                     height=350,
@@ -8386,19 +8387,19 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
                     step_data.append({
                         "Stufe":                     f"{i+1}",
-                        "v [m/s]":                   v_ms,
-                        "Pace [min/km]":             pace_str,
-                        "VO2ss [ml/min]":            round(vo2_a, 1)  if vo2_a > 0 else '-',
-                        "VO2ss [ml/min/kg]":         round(vo2_r, 2) if vo2_r > 0 else '-',
+                        "v (m/s)":                   v_ms,
+                        "Pace (min/km)":             pace_str,
+                        "VO2ss (ml/min)":            round(vo2_a, 1)  if vo2_a > 0 else '-',
+                        "VO2ss (ml/min/kg)":         round(vo2_r, 2) if vo2_r > 0 else '-',
                         "RQ":                        rq_str,
-                        "LÖ [ml/min/kg/(m/s)]":     round(lo_hycys, 2) if lo_hycys else '-',
-                        "RE [ml/kg/km]":             round(re_kg_km, 1) if re_kg_km else '-',
-                        "RE Lit. [ml/kg/km]":        round(re_lit_kg_km, 1) if re_lit_kg_km else '-',
-                        "RE [l/km]":                 round(re_l_km_exp, 2) if re_l_km_exp else '-',
-                        "Energie [kcal/km]":         round(re_kcal_km_exp, 1) if re_kcal_km_exp else '-'
+                        "LÖ (ml/min/kg/(m/s))":     round(lo_hycys, 2) if lo_hycys else '-',
+                        "RE (ml/kg/km)":             round(re_kg_km, 1) if re_kg_km else '-',
+                        "RE Lit. (ml/kg/km)":        round(re_lit_kg_km, 1) if re_lit_kg_km else '-',
+                        "RE (l/km)":                 round(re_l_km_exp, 2) if re_l_km_exp else '-',
+                        "Energie (kcal/km)":         round(re_kcal_km_exp, 1) if re_kcal_km_exp else '-'
                     })
                 render_centered_html_table(pd.DataFrame(step_data))
-                st.caption("LÖ [ml/min/kg/(m/s)] & RE [ml/kg/km] = HYCYS Methodik (netto, RQ-normiert)  |  RE Lit. [ml/kg/km] = Literaturstandard (brutto)  |  RE [l/km] & Energie [kcal/km] = gewichtsneutral (HYCYS netto)")
+                st.caption("LÖ (ml/min/kg/(m/s)) & RE (ml/kg/km) = HYCYS Methodik (netto, RQ-normiert)  |  RE Lit. (ml/kg/km) = Literaturstandard (brutto)  |  RE (l/km) & Energie (kcal/km) = gewichtsneutral (HYCYS netto)")
 
     # TRAININGSBEREICHE AN DIE UNTERSTE STELLE DER SEITE
     if not df_res.empty:
@@ -8410,12 +8411,12 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
         df_zones_ui = pd.DataFrame([
             {
                 "Trainingsbereich": zn,
-                "Pace min [min/km]": p_min,
-                "Pace max [min/km]": p_max,
-                "Pace Ziel [min/km]": p_zl,
-                "HF min [bpm]": hr_mn,
-                "HF max [bpm]": hr_mx,
-                "HF Ziel [bpm]": hr_zl,
+                "Pace min (min/km)": p_min,
+                "Pace max (min/km)": p_max,
+                "Pace Ziel (min/km)": p_zl,
+                "HF min (bpm)": hr_mn,
+                "HF max (bpm)": hr_mx,
+                "HF Ziel (bpm)": hr_zl,
             }
             for (zn, p_min, p_max, p_zl, hr_mn, hr_mx, hr_zl) in zones_ui
         ])

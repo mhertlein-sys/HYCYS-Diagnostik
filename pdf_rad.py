@@ -293,7 +293,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     fig, ax = plt.subplots(figsize=(7.4286, 3.65), dpi=300)
     ax.plot(df_sim['power'], df_sim['vo2ss'] * weight,
             color='#636362', linewidth=2.5, label=r'Sauerstoffaufnahme - $\mathbf{VO_2}$')
-    ax.set_ylabel(r'$\mathbf{VO_2}$ [ml/min]', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_ylabel(r'$\mathbf{VO_2}$ (ml/min)', color='#636362', fontsize=7.5, fontweight='bold')
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(
         lambda v, _: f"{int(v):,}".replace(",", ".")))
@@ -305,7 +305,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ax2 = ax.twinx()
     ax2.plot(df_sim['power'], df_sim['vlass'],    color='#CDB663', linewidth=2.5, label='Laktatproduktion')
     ax2.plot(df_sim['power'], df_sim['vlaoxmax'], color='#2CB7C1', linewidth=2.5, label='Laktatabbau')
-    ax2.set_ylabel('Laktatkinetik [mmol/l/min]', color='#2CB7C1', fontsize=7.5, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik (mmol/l/min)', color='#2CB7C1', fontsize=7.5, fontweight='bold')
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, 5.0)
     ax2.set_yticks(np.arange(0, 5.1, 0.5))
@@ -353,7 +353,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_xlabel('Leistung [Watt]', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_xlabel('Leistung (Watt)', color='#636362', fontsize=7.5, fontweight='bold')
     ax.set_xlim(0, max_x)
     ax.set_xticks(np.arange(0, max_x + 1, 25))
     ax.tick_params(axis='x', labelcolor='#636362', labelsize=6.5, width=1.2)
@@ -493,7 +493,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
             label='Gesamtenergieverbrauch')
     ax.plot(df_sim['power'], _ee_fett_pdf, color='#2CB7C1', linewidth=2.5,
             label='Verbrauch von Fetten')
-    ax.set_ylabel('Energieverbrauch [kcal/h]', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_ylabel('Energieverbrauch (kcal/h)', color='#636362', fontsize=7.5, fontweight='bold')
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(
         lambda v, _: f"{int(v):,}".replace(",", ".")))
@@ -505,7 +505,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ax2 = ax.twinx()
     ax2.plot(df_sim['power'], _ee_kh_g_pdf, color='#CDB663', linewidth=2.5,
              label='Verbrauch von Kohlenhydraten')
-    ax2.set_ylabel('Kohlenhydrat-Verbrauch [g/h]', color='#CDB663', fontsize=7.5, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#CDB663', fontsize=7.5, fontweight='bold')
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, _max_y_kh)
     ax2.set_yticks(np.arange(0, _max_y_kh + 1, 50))
@@ -552,7 +552,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_xlabel('Leistung [Watt]', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_xlabel('Leistung (Watt)', color='#636362', fontsize=7.5, fontweight='bold')
     ax.set_xlim(0, max_x)
     ax.set_xticks(np.arange(0, max_x + 1, 25))
     ax.tick_params(axis='x', labelcolor='#636362', labelsize=6.5, width=1.2)
@@ -645,66 +645,66 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ref_table = {
         "männlich": {
             "Hobby": {
-                'ANS abs. [W]':             (235.0, 35.0,  False),
-                'Fettanteil [%]':           (15.0,  3.0,   True),
-                'VO2max [ml/min/kg]':       (54.0,  5.5,   False),
-                'VLamax [mmol/l/s]':        (0.60,  0.14,  True),
-                'KH-Match [W/kg]':          (2.40,  0.45,  False),
-                'Maximale Leistung [W/kg]': (11.0,  2.5,   False),
-                'Fatmax [W/kg]':            (2.25,  0.40,  False),
-                'ANS rel. [W/kg]':          (3.25,  0.45,  False),
+                'ANS abs. (Watt)':             (235.0, 35.0,  False),
+                'Fettanteil (%)':           (15.0,  3.0,   True),
+                'VO2max (ml/min/kg)':       (54.0,  5.5,   False),
+                'VLamax (mmol/l/s)':        (0.60,  0.14,  True),
+                'KH-Match (W/kg)':          (2.40,  0.45,  False),
+                'Maximale Leistung (W/kg)': (11.0,  2.5,   False),
+                'Fatmax (W/kg)':            (2.25,  0.40,  False),
+                'ANS rel. (W/kg)':          (3.25,  0.45,  False),
             },
             "Amateur": {
-                'ANS abs. [W]':             (295.0, 45.0,  False),
-                'Fettanteil [%]':           (13.5,  3.0,   True),
-                'VO2max [ml/min/kg]':       (62.0,  6.0,   False),
-                'VLamax [mmol/l/s]':        (0.52,  0.14,  True),
-                'KH-Match [W/kg]':          (3.00,  0.50,  False),
-                'Maximale Leistung [W/kg]': (13.0,  2.5,   False),
-                'Fatmax [W/kg]':            (2.75,  0.45,  False),
-                'ANS rel. [W/kg]':          (3.95,  0.55,  False),
+                'ANS abs. (Watt)':             (295.0, 45.0,  False),
+                'Fettanteil (%)':           (13.5,  3.0,   True),
+                'VO2max (ml/min/kg)':       (62.0,  6.0,   False),
+                'VLamax (mmol/l/s)':        (0.52,  0.14,  True),
+                'KH-Match (W/kg)':          (3.00,  0.50,  False),
+                'Maximale Leistung (W/kg)': (13.0,  2.5,   False),
+                'Fatmax (W/kg)':            (2.75,  0.45,  False),
+                'ANS rel. (W/kg)':          (3.95,  0.55,  False),
             },
             "Profi": {
-                'ANS abs. [W]':             (345.0, 45.0,  False),
-                'Fettanteil [%]':           (11.0,  2.5,   True),
-                'VO2max [ml/min/kg]':       (68.0,  5.5,   False),
-                'VLamax [mmol/l/s]':        (0.45,  0.12,  True),
-                'KH-Match [W/kg]':          (3.60,  0.55,  False),
-                'Maximale Leistung [W/kg]': (15.5,  2.5,   False),
-                'Fatmax [W/kg]':            (3.35,  0.50,  False),
-                'ANS rel. [W/kg]':          (4.55,  0.55,  False),
+                'ANS abs. (Watt)':             (345.0, 45.0,  False),
+                'Fettanteil (%)':           (11.0,  2.5,   True),
+                'VO2max (ml/min/kg)':       (68.0,  5.5,   False),
+                'VLamax (mmol/l/s)':        (0.45,  0.12,  True),
+                'KH-Match (W/kg)':          (3.60,  0.55,  False),
+                'Maximale Leistung (W/kg)': (15.5,  2.5,   False),
+                'Fatmax (W/kg)':            (3.35,  0.50,  False),
+                'ANS rel. (W/kg)':          (4.55,  0.55,  False),
             }
         },
         "weiblich": {
             "Hobby": {
-                'ANS abs. [W]':             (150.0, 30.0,  False),
-                'Fettanteil [%]':           (20.0,  3.0,   True),
-                'VO2max [ml/min/kg]':       (42.0,  5.0,   False),
-                'VLamax [mmol/l/s]':        (0.60,  0.14,  True),
-                'KH-Match [W/kg]':          (1.85,  0.40,  False),
-                'Maximale Leistung [W/kg]': (8.5,   2.0,   False),
-                'Fatmax [W/kg]':            (1.65,  0.35,  False),
-                'ANS rel. [W/kg]':          (2.30,  0.45,  False),
+                'ANS abs. (Watt)':             (150.0, 30.0,  False),
+                'Fettanteil (%)':           (20.0,  3.0,   True),
+                'VO2max (ml/min/kg)':       (42.0,  5.0,   False),
+                'VLamax (mmol/l/s)':        (0.60,  0.14,  True),
+                'KH-Match (W/kg)':          (1.85,  0.40,  False),
+                'Maximale Leistung (W/kg)': (8.5,   2.0,   False),
+                'Fatmax (W/kg)':            (1.65,  0.35,  False),
+                'ANS rel. (W/kg)':          (2.30,  0.45,  False),
             },
             "Amateur": {
-                'ANS abs. [W]':             (175.0, 40.0,  False),
-                'Fettanteil [%]':           (17.0,  2.8,   True),
-                'VO2max [ml/min/kg]':       (48.5,  5.0,   False),
-                'VLamax [mmol/l/s]':        (0.50,  0.12,  True),
-                'KH-Match [W/kg]':          (2.25,  0.45,  False),
-                'Maximale Leistung [W/kg]': (9.2,   2.0,   False),
-                'Fatmax [W/kg]':            (2.00,  0.45,  False),
-                'ANS rel. [W/kg]':          (2.75,  0.55,  False),
+                'ANS abs. (Watt)':             (175.0, 40.0,  False),
+                'Fettanteil (%)':           (17.0,  2.8,   True),
+                'VO2max (ml/min/kg)':       (48.5,  5.0,   False),
+                'VLamax (mmol/l/s)':        (0.50,  0.12,  True),
+                'KH-Match (W/kg)':          (2.25,  0.45,  False),
+                'Maximale Leistung (W/kg)': (9.2,   2.0,   False),
+                'Fatmax (W/kg)':            (2.00,  0.45,  False),
+                'ANS rel. (W/kg)':          (2.75,  0.55,  False),
             },
             "Profi": {
-                'ANS abs. [W]':             (210.0, 40.0,  False),
-                'Fettanteil [%]':           (13.5,  3.0,   True),
-                'VO2max [ml/min/kg]':       (55.0,  5.0,   False),
-                'VLamax [mmol/l/s]':        (0.42,  0.12,  True),
-                'KH-Match [W/kg]':          (2.80,  0.50,  False),
-                'Maximale Leistung [W/kg]': (11.5,  2.2,   False),
-                'Fatmax [W/kg]':            (2.65,  0.50,  False),
-                'ANS rel. [W/kg]':          (3.45,  0.50,  False),
+                'ANS abs. (Watt)':             (210.0, 40.0,  False),
+                'Fettanteil (%)':           (13.5,  3.0,   True),
+                'VO2max (ml/min/kg)':       (55.0,  5.0,   False),
+                'VLamax (mmol/l/s)':        (0.42,  0.12,  True),
+                'KH-Match (W/kg)':          (2.80,  0.50,  False),
+                'Maximale Leistung (W/kg)': (11.5,  2.2,   False),
+                'Fatmax (W/kg)':            (2.65,  0.50,  False),
+                'ANS rel. (W/kg)':          (3.45,  0.50,  False),
             }
         }
     }
@@ -720,10 +720,10 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         raw_score = 60.0 + 13.5 * np.tanh(z / 1.65) + 4.5 * np.clip(z, -2.2, 2.2)
         return float(np.clip(raw_score, 44.0, 94.0))
 
-    radar_cats = ['ANS abs. [W]', 'Fettanteil [%]', 'VO2max [ml/min/kg]', 'VLamax [mmol/l/s]',
-                  'KH-Match [W/kg]', 'Maximale Leistung [W/kg]', 'Fatmax [W/kg]', 'ANS rel. [W/kg]']
-    radar_labels = ['ANS abs. [W]', 'Fettanteil [%]', 'VO2max [ml/min/kg]', 'VLamax [mmol/l/s]',
-                    'KH-Match [W/kg]', 'Maximale Leistung [W/kg]', 'Fatmax [W/kg]', 'ANS rel. [W/kg]']
+    radar_cats = ['ANS abs. (Watt)', 'Fettanteil (%)', 'VO2max (ml/min/kg)', 'VLamax (mmol/l/s)',
+                  'KH-Match (W/kg)', 'Maximale Leistung (W/kg)', 'Fatmax (W/kg)', 'ANS rel. (W/kg)']
+    radar_labels = ['ANS abs. (Watt)', 'Fettanteil (%)', 'VO2max (ml/min/kg)', 'VLamax (mmol/l/s)',
+                    'KH-Match (W/kg)', 'Maximale Leistung (W/kg)', 'Fatmax (W/kg)', 'ANS rel. (W/kg)']
     N      = len(radar_cats)
     angles = [n / float(N) * 2 * np.pi for n in range(N)]
     angles += angles[:1]
@@ -780,14 +780,14 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ath_match_rel = _khm_1g_power / weight if weight > 0 else 0.0
 
     athlete_scores = [
-        normalize_ref(ans_power,     'ANS abs. [W]'),
-        normalize_ref(body_fat_pct,  'Fettanteil [%]'),
-        normalize_ref(rel_vo2max,    'VO2max [ml/min/kg]'),
-        normalize_ref(vlamax,        'VLamax [mmol/l/s]'),
-        normalize_ref(ath_match_rel, 'KH-Match [W/kg]'),
-        normalize_ref(ath_pmax_rel,  'Maximale Leistung [W/kg]'),
-        normalize_ref(fatmax_rel,    'Fatmax [W/kg]'),
-        normalize_ref(ans_rel,       'ANS rel. [W/kg]'),
+        normalize_ref(ans_power,     'ANS abs. (Watt)'),
+        normalize_ref(body_fat_pct,  'Fettanteil (%)'),
+        normalize_ref(rel_vo2max,    'VO2max (ml/min/kg)'),
+        normalize_ref(vlamax,        'VLamax (mmol/l/s)'),
+        normalize_ref(ath_match_rel, 'KH-Match (W/kg)'),
+        normalize_ref(ath_pmax_rel,  'Maximale Leistung (W/kg)'),
+        normalize_ref(fatmax_rel,    'Fatmax (W/kg)'),
+        normalize_ref(ans_rel,       'ANS rel. (W/kg)'),
     ]
     athlete_scores += athlete_scores[:1]
 
@@ -872,9 +872,9 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     draw_text(256.9, 435.7, "Leistung",         size=8.2, font_style='B', color=c_dark_grey)
     draw_text(382.8, 435.7, "Herzfrequenz",     size=8.2, font_style='B', color=c_dark_grey)
     draw_text(481.9, 435.7, "Tretfreq.",        size=8.2, font_style='B', color=c_dark_grey)
-    draw_text(263.8, 446.1, "[Watt]",           size=7.6, color=c_dark_grey)
-    draw_text(399.1, 446.1, "[bpm]",            size=7.6, color=c_dark_grey)
-    draw_text(486.3, 446.1, "[U/min]",          size=7.6, color=c_dark_grey)
+    draw_text(263.8, 446.1, "(Watt)",           size=7.6, color=c_dark_grey)
+    draw_text(399.1, 446.1, "(bpm)",            size=7.6, color=c_dark_grey)
+    draw_text(486.3, 446.1, "(U/min)",          size=7.6, color=c_dark_grey)
     draw_text(222.4, 456.6, "min",  size=7.6, color=c_dark_grey)
     draw_text(266.5, 456.6, "max",  size=7.6, color=c_dark_grey)
     draw_text(312.3, 456.6, "Ziel", size=7.6, color=c_dark_grey)
@@ -967,8 +967,8 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     # IE / LC sub-table
     draw_text(279.3, 535.1, "Leistung",  size=8.2, font_style='B', color=c_dark_grey)
     draw_text(481.9, 535.1, "Tretfreq.", size=8.2, font_style='B', color=c_dark_grey)
-    draw_text(286.2, 545.9, "[Watt]",   size=7.6, color=c_dark_grey)
-    draw_text(486.3, 545.9, "[U/min]",  size=7.6, color=c_dark_grey)
+    draw_text(286.2, 545.9, "(Watt)",   size=7.6, color=c_dark_grey)
+    draw_text(486.3, 545.9, "(U/min)",  size=7.6, color=c_dark_grey)
     draw_text(259.4, 555.8, "Intervall", size=7.6, color=c_dark_grey)
     draw_text(307.8, 555.8, "Pause",    size=7.6, color=c_dark_grey)
 
@@ -1059,9 +1059,9 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_ylabel('Leistung [W]', color='#636362', fontsize=6, fontweight='bold')
+    ax.set_ylabel('Leistung (Watt)', color='#636362', fontsize=6, fontweight='bold')
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2)
-    ax.set_xlabel('Zeit [s]', color='#636362', fontsize=6, fontweight='bold')
+    ax.set_xlabel('Zeit (Sekunden)', color='#636362', fontsize=6, fontweight='bold')
     ax.tick_params(axis='x', labelcolor='#636362', labelsize=6, width=1.2)
     ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#F5F5F7')
     for spine in ax.spines.values():
