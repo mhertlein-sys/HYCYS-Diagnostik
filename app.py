@@ -200,10 +200,9 @@ div[data-testid="stRadio"] label:hover div[role="radio"] {
 div[data-baseweb="radio"] input:focus + div {
     box-shadow: 0 0 0 0.2rem rgba(44, 183, 193, 0.25) !important;
 }
-/* Linke Sidebar in der Defaultansicht ca. 1/5 breiter (ca. 400px statt 336px) */
+/* Linke Sidebar bleibt frei in der Breite ziehbar */
 section[data-testid="stSidebar"][aria-expanded="true"] {
-    width: 400px !important;
-    min-width: 400px !important;
+    min-width: 260px;
 }
 /* HYCYS Typografie: Sora global in der App (ohne Material-Icons zu überschreiben) */
 html, body, .stApp, [class*="css"], .stMarkdown, .stText, .stButton button,
@@ -282,6 +281,9 @@ _PERSIST_SKIP_KEYS = {
     "sprint_file_key",
     "spiro_rampe_key",
     "fit_rampe_key",
+    "hycys_diag_json_uploader",
+    "btn_refresh_gdrive_inbox",
+    "btn_load_gdrive_pkg",
     "lauftest_lac_editor_key",
     "edited_sf_key",
     "edited_sf_rad_key",
@@ -339,7 +341,12 @@ def load_session_from_store(target_sid: str, keep_logged_in_coach: str = None) -
             except Exception:
                 pass
     for k_saved, v_saved in entry.get("data", {}).items():
-        st.session_state[k_saved] = v_saved
+        if k_saved in _PERSIST_SKIP_KEYS or any(str(k_saved).startswith(p) for p in _PERSIST_SKIP_PREFIXES):
+            continue
+        try:
+            st.session_state[k_saved] = v_saved
+        except Exception:
+            pass
     if keep_logged_in_coach:
         st.session_state["logged_in_coach"] = keep_logged_in_coach
     st.session_state["_hycys_sid"] = target_sid
@@ -1016,6 +1023,255 @@ def extract_gdrive_folder_id(link_or_id: str) -> str:
     return s
 
 
+GDRIVE_INBOX_FOLDERS = {
+    "Köln": "1eBj-3jDrEyHOGtcZ9JXRbPVVi9QfHiG5",
+    "München": "11jsMMQm43R4jT5lk9mtxDP9JFbteoWqR",
+    "Hamburg": "12RwzfxAyVXzJ78m6dU5Cdg8IoKjA6Ml_",
+}
+
+COACH_LOCATION_MAP = {
+    "Jean Surmont": "Hamburg",
+    "Marius Dickmann": "Hamburg",
+    "Marius Trompetter": "Köln",
+    "Markus Hertlein": "München",
+    "Susanne Traser": "München",
+    "Manuel Kuhnle": "München",
+    "Florian Fichtl": "München",
+}
+
+
+def _get_gdrive_service():
+    """Authentifiziert gegen Google Drive v3 und gibt (service, err_msg) zurück."""
+    try:
+        from google.oauth2 import service_account
+        from google.oauth2.credentials import Credentials as UserCredentials
+        from google.auth.transport.requests import Request as GoogleAuthRequest
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        from googleapiclient.discovery import build
+    except ImportError:
+        return (
+            None,
+            "Für Google Drive werden die Pakete `google-api-python-client`, `google-auth` und `google-auth-oauthlib` benötigt.",
+        )
+
+    creds = None
+    scopes = ["https://www.googleapis.com/auth/drive"]
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+    sa_file = os.path.join(app_dir, "gdrive_service_account.json")
+    oauth_client_file = os.path.join(app_dir, "gdrive_oauth_client.json")
+    token_file = os.path.join(app_dir, "gdrive_token.json")
+
+    if os.path.isfile(token_file):
+        try:
+            creds = UserCredentials.from_authorized_user_file(token_file, scopes)
+            if creds and creds.expired and creds.refresh_token:
+                creds.refresh(GoogleAuthRequest())
+                with open(token_file, "w", encoding="utf-8") as f_tok:
+                    f_tok.write(creds.to_json())
+        except Exception:
+            creds = None
+
+    if creds is None or not getattr(creds, "valid", True):
+        try:
+            if "gcp_service_account" in st.secrets:
+                creds = service_account.Credentials.from_service_account_info(
+                    dict(st.secrets["gcp_service_account"]), scopes=scopes
+                )
+        except Exception:
+            pass
+
+    if creds is None and os.path.isfile(sa_file):
+        try:
+            import json as _json
+            with open(sa_file, "r", encoding="utf-8") as _f:
+                _jdata = _json.load(_f)
+            if _jdata.get("type") == "service_account":
+                creds = service_account.Credentials.from_service_account_file(sa_file, scopes=scopes)
+            elif "installed" in _jdata or "web" in _jdata:
+                flow = InstalledAppFlow.from_client_secrets_file(sa_file, scopes)
+                creds = flow.run_local_server(port=0)
+                with open(token_file, "w", encoding="utf-8") as f_tok:
+                    f_tok.write(creds.to_json())
+        except Exception as e_auth:
+            return None, f"Fehler beim Laden von `gdrive_service_account.json`: {e_auth}"
+
+    if creds is None and os.path.isfile(oauth_client_file):
+        try:
+            flow = InstalledAppFlow.from_client_secrets_file(oauth_client_file, scopes)
+            creds = flow.run_local_server(port=0)
+            with open(token_file, "w", encoding="utf-8") as f_tok:
+                f_tok.write(creds.to_json())
+        except Exception as e_oauth:
+            return None, f"Fehler bei der Google OAuth-Anmeldung: {e_oauth}"
+
+    if creds is None:
+        return (
+            None,
+            "Noch keine Google-Drive-Anmeldedaten hinterlegt. Bitte lade unten im Feld "
+            "**'🔑 Einmalige Google-Drive-Verbindung einrichten'** deine Google JSON-Schlüsseldatei "
+            "(Service-Account oder OAuth-Desktop-Client) hoch.",
+        )
+
+    return build("drive", "v3", credentials=creds), None
+
+
+def _download_gdrive_file_bytes(service, file_id: str) -> bytes:
+    """Lädt eine Datei aus Google Drive als Bytes herunter."""
+    from googleapiclient.http import MediaIoBaseDownload
+    request = service.files().get_media(fileId=file_id, supportsAllDrives=True)
+    buf = io.BytesIO()
+    downloader = MediaIoBaseDownload(buf, request)
+    done = False
+    while not done:
+        _, done = downloader.next_chunk()
+    return buf.getvalue()
+
+
+def _normalize_name_token(s: str) -> str:
+    s = str(s or "").strip().lower()
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        s = s.replace(src, dst)
+    return s
+
+
+def _match_surname_in_filename(surname: str, filename: str) -> bool:
+    """Prüft exakt (case-insensitive + Umlaute) sowie per vorsichtigem Fuzzy-Matching (>= 0.80) auf den Nachnamen."""
+    import re as _re
+    import difflib as _difflib
+    sn = _normalize_name_token(surname)
+    if not sn:
+        return False
+    base = os.path.splitext(filename)[0]
+    fn_norm = _normalize_name_token(base)
+    if sn in fn_norm:
+        return True
+    if len(sn) >= 4:
+        tokens = [t for t in _re.split(r"[^a-z0-9]+", fn_norm) if len(t) >= 3]
+        for tok in tokens:
+            if _difflib.SequenceMatcher(None, sn, tok).ratio() >= 0.80:
+                return True
+    return False
+
+
+def _detect_spiro_discipline_from_bytes(raw_bytes: bytes, filename: str) -> str:
+    """Erkennt 'rad' oder 'lauf' anhand von Dateiname oder Spaltenköpfen der Spirodatei."""
+    fn_low = _normalize_name_token(filename)
+    if any(k in fn_low for k in ("rad", "bike", "cycling", "ergo")):
+        return "rad"
+    if any(k in fn_low for k in ("lauf", "run", "treadmill", "laufband")):
+        return "lauf"
+    try:
+        ext = os.path.splitext(filename)[1].lower()
+        if ext == ".csv":
+            txt = raw_bytes[:4096].decode("utf-8", errors="ignore").lower()
+        else:
+            df_head = pd.read_excel(io.BytesIO(raw_bytes), nrows=15, header=None)
+            txt = " ".join(str(v).lower() for v in df_head.values.ravel() if pd.notna(v))
+        has_watt = any(k in txt for k in ("watt", "wr ", "power", "belastung [w", "p [w"))
+        has_speed = any(k in txt for k in ("km/h", "m/s", "speed", "geschw", "steigung"))
+        if has_watt and not has_speed:
+            return "rad"
+        if has_speed and not has_watt:
+            return "lauf"
+    except Exception:
+        pass
+    return "unknown"
+
+
+def _scan_gdrive_inbox_for_coach(coach_name: str):
+    """Listet alle Diagnostik-Tests (.json + zugehörige Rohdateien) aus dem Standort-Ordner des Coaches."""
+    loc = COACH_LOCATION_MAP.get(str(coach_name or "").strip())
+    if not loc:
+        return None, [], f"Diesem Coach-Account ({coach_name}) ist kein Standort-Ordner (Hamburg/Köln/München) zugeordnet."
+    folder_id = GDRIVE_INBOX_FOLDERS[loc]
+    service, err = _get_gdrive_service()
+    if service is None:
+        return loc, [], err
+
+    try:
+        res = service.files().list(
+            q=f"'{folder_id}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false",
+            fields="files(id, name, modifiedTime, size)",
+            orderBy="modifiedTime desc",
+            pageSize=200,
+            includeItemsFromAllDrives=True,
+            supportsAllDrives=True,
+        ).execute()
+        all_files = res.get("files", [])
+    except Exception as e_list:
+        return loc, [], f"Fehler beim Lesen des Google-Drive-Ordners ({loc}): {e_list}"
+
+    import json as _json
+    json_files = [f for f in all_files if f["name"].lower().endswith(".json")]
+    other_files = [f for f in all_files if not f["name"].lower().endswith(".json")]
+
+    tests = []
+    for jf in json_files:
+        try:
+            raw_j = _download_gdrive_file_bytes(service, jf["id"])
+            jdata = _json.loads(raw_j.decode("utf-8"))
+            if not isinstance(jdata, dict):
+                continue
+            cust = jdata.get("customer") or {}
+            first_n = str(cust.get("first_name") or "").strip()
+            last_n = str(cust.get("last_name") or "").strip()
+            full_n = f"{first_n} {last_n}".strip() or jf["name"]
+            appt = jdata.get("appointment") or {}
+            raw_d = str(appt.get("date") or "").strip()
+            try:
+                disp_d = datetime.datetime.strptime(raw_d[:10], "%Y-%m-%d").strftime("%d.%m.%Y") if raw_d else "-"
+            except Exception:
+                disp_d = raw_d or "-"
+            booked = appt.get("booked_diagnostics") or []
+            diag_names = ", ".join(str(d.get("name") or d.get("number") or "") for d in booked if isinstance(d, dict))
+            diag_upper = diag_names.upper()
+            matched = [f for f in other_files if last_n and _match_surname_in_filename(last_n, f["name"])]
+            has_rad_files = any(
+                f["name"].lower().endswith((".srm", ".fit"))
+                or any(k in _normalize_name_token(f["name"]) for k in ("rad", "bike", "cycling", "ergo"))
+                for f in matched
+            )
+            has_lauf_files = ("running_test" in jdata) or any(
+                any(k in _normalize_name_token(f["name"]) for k in ("lauf", "run", "treadmill", "laufband"))
+                for f in matched
+            )
+            is_tri = (
+                "TRI" in diag_upper
+                or (("CYCL" in diag_upper or "RAD" in diag_upper or "BIKE" in diag_upper) and ("RUN" in diag_upper or "LAUF" in diag_upper))
+                or (has_rad_files and has_lauf_files)
+            )
+            if is_tri:
+                for sp_lbl in ("Radsport", "Laufen"):
+                    tests.append({
+                        "label": f"{sp_lbl} – {full_n} ({disp_d})",
+                        "forced_sportart": sp_lbl,
+                        "json_file": jf,
+                        "json_data": jdata,
+                        "surname": last_n,
+                        "full_name": full_n,
+                        "matched_files": matched,
+                    })
+            else:
+                if "CYCL" in diag_upper or "RAD" in diag_upper or "BIKE" in diag_upper or has_rad_files:
+                    sport_lbl = "Radsport"
+                else:
+                    sport_lbl = "Laufen"
+                tests.append({
+                    "label": f"{sport_lbl} – {full_n} ({disp_d})",
+                    "forced_sportart": sport_lbl,
+                    "json_file": jf,
+                    "json_data": jdata,
+                    "surname": last_n,
+                    "full_name": full_n,
+                    "matched_files": matched,
+                })
+        except Exception:
+            continue
+
+    return loc, tests, None
+
+
+
 def upload_files_to_gdrive(
     pdf_bytes: bytes,
     pdf_filename: str,
@@ -1085,83 +1341,10 @@ def upload_files_to_gdrive(
 
     # Fall B: Google Drive API via google-api-python-client
     root_id = extract_gdrive_folder_id(raw_target)
-    try:
-        from google.oauth2 import service_account
-        from google.oauth2.credentials import Credentials as UserCredentials
-        from google.auth.transport.requests import Request as GoogleAuthRequest
-        from google_auth_oauthlib.flow import InstalledAppFlow
-        from googleapiclient.discovery import build
-        from googleapiclient.http import MediaIoBaseUpload
-        import io
-    except ImportError:
-        return (
-            False,
-            "Für den direkten Cloud-Upload per Google-Drive-Link werden die Pakete "
-            "`google-api-python-client`, `google-auth` und `google-auth-oauthlib` benötigt.",
-        )
-
-    creds = None
-    scopes = ["https://www.googleapis.com/auth/drive"]
-    app_dir = os.path.dirname(os.path.abspath(__file__))
-    sa_file = os.path.join(app_dir, "gdrive_service_account.json")
-    oauth_client_file = os.path.join(app_dir, "gdrive_oauth_client.json")
-    token_file = os.path.join(app_dir, "gdrive_token.json")
-
-    # 1. Gespeichertes OAuth2 User-Token prüfen
-    if os.path.isfile(token_file):
-        try:
-            creds = UserCredentials.from_authorized_user_file(token_file, scopes)
-            if creds and creds.expired and creds.refresh_token:
-                creds.refresh(GoogleAuthRequest())
-                with open(token_file, "w", encoding="utf-8") as f_tok:
-                    f_tok.write(creds.to_json())
-        except Exception:
-            creds = None
-
-    # 2. st.secrets prüfen
-    if creds is None or not getattr(creds, "valid", True):
-        try:
-            if "gcp_service_account" in st.secrets:
-                creds = service_account.Credentials.from_service_account_info(
-                    dict(st.secrets["gcp_service_account"]), scopes=scopes
-                )
-        except Exception:
-            pass
-
-    # 3. Lokale JSON-Datei (Service Account oder OAuth Client) prüfen
-    if creds is None and os.path.isfile(sa_file):
-        try:
-            import json as _json
-            with open(sa_file, "r", encoding="utf-8") as _f:
-                _jdata = _json.load(_f)
-            if _jdata.get("type") == "service_account":
-                creds = service_account.Credentials.from_service_account_file(sa_file, scopes=scopes)
-            elif "installed" in _jdata or "web" in _jdata:
-                flow = InstalledAppFlow.from_client_secrets_file(sa_file, scopes)
-                creds = flow.run_local_server(port=0)
-                with open(token_file, "w", encoding="utf-8") as f_tok:
-                    f_tok.write(creds.to_json())
-        except Exception as e_auth:
-            return False, f"Fehler beim Laden von `gdrive_service_account.json`: {e_auth}"
-
-    if creds is None and os.path.isfile(oauth_client_file):
-        try:
-            flow = InstalledAppFlow.from_client_secrets_file(oauth_client_file, scopes)
-            creds = flow.run_local_server(port=0)
-            with open(token_file, "w", encoding="utf-8") as f_tok:
-                f_tok.write(creds.to_json())
-        except Exception as e_oauth:
-            return False, f"Fehler bei der Google OAuth-Anmeldung: {e_oauth}"
-
-    if creds is None:
-        return (
-            False,
-            "Noch keine Google-Drive-Anmeldedaten hinterlegt. Bitte lade unten im Feld "
-            "**'🔑 Einmalige Google-Drive-Verbindung einrichten'** deine Google JSON-Schlüsseldatei "
-            "(Service-Account oder OAuth-Desktop-Client) hoch – oder gib einen lokalen Google-Drive-Desktop-Ordnerpfad an.",
-        )
-
-    service = build("drive", "v3", credentials=creds)
+    from googleapiclient.http import MediaIoBaseUpload
+    service, auth_err = _get_gdrive_service()
+    if service is None:
+        return False, auth_err
 
     def _find_or_create_subfolder(parent_id: str, candidates: list, create_name: str):
         q = (
@@ -2346,6 +2529,10 @@ def sync_lauftest_input_df():
         })
         st.session_state.last_sync_params = (anzahl, start_v, v_increment)
     else:
+        if st.session_state.get("lauftest_locked_from_json"):
+            if (anzahl, round(start_v, 4), round(v_increment, 4)) == st.session_state.get("last_sync_params"):
+                return
+            st.session_state.lauftest_locked_from_json = False
         df = st.session_state.df_lauftest_input
         current_len = len(df)
         
@@ -2390,9 +2577,21 @@ st.sidebar.markdown(
 
 
 def render_sidebar_account_and_remote_support(key_suffix: str = "main"):
-    """Rendert ganz unten in der Sidebar (unter 'Auswertung starten') den Account-Bereich inkl. Session-ID & Remote-Support."""
+    """Rendert unten in der Sidebar für Admins Account & Remote-Support, für normale Coaches nur einen Logout-Button."""
     _cur_coach = st.session_state.get("logged_in_coach", st.session_state.get("coach", "Markus Hertlein"))
     _cur_sid = st.session_state.get("_hycys_sid", "-")
+    if _cur_coach not in ADMIN_COACHES:
+        st.sidebar.markdown("---")
+        if st.sidebar.button("Logout", use_container_width=True, key=f"btn_logout_coach_{key_suffix}"):
+            st.session_state["hycys_password_authenticated"] = False
+            try:
+                if "sid" in st.query_params:
+                    del st.query_params["sid"]
+            except Exception:
+                pass
+            st.rerun()
+        return
+
     with st.sidebar.expander("🔑 Account & Remote-Support", expanded=False):
         st.markdown(
             f"<div style='font-size:11.5px; color:#636362; margin-bottom:8px;'>"
@@ -2533,6 +2732,372 @@ def update_base_data(name, height, weight, birthdate, test_date, gender=None):
         if st.session_state.get("sportart") == "Laufen":
             st.session_state.gender_lauft_widget = gender
 
+def import_diagnostic_json(data: dict):
+    """Importiert Basisdaten, Körperfett (10-Falten), Sprint-Laktatwerte und Lauf-Stufentest aus HYCYS-Hub JSON."""
+    if not isinstance(data, dict):
+        return False, "Ungültiges JSON-Format."
+
+    # 1. Basisdaten
+    cust = data.get("customer") or {}
+    first_name = str(cust.get("first_name") or "").strip()
+    last_name = str(cust.get("last_name") or "").strip()
+    full_name = f"{first_name} {last_name}".strip()
+
+    appt = data.get("appointment") or {}
+    raw_date = str(appt.get("date") or "").strip()
+    formatted_date = None
+    if raw_date:
+        try:
+            formatted_date = datetime.datetime.strptime(raw_date[:10], "%Y-%m-%d").strftime("%d.%m.%Y")
+        except Exception:
+            formatted_date = raw_date
+
+    height_val = data.get("height_in_cm")
+    weight_val = data.get("weight_in_kg")
+    update_base_data(
+        name=full_name or None,
+        height=int(round(float(height_val))) if height_val is not None else None,
+        weight=float(weight_val) if weight_val is not None else None,
+        birthdate=None,
+        test_date=formatted_date,
+    )
+
+    coach_name = str(st.session_state.get("logged_in_coach") or st.session_state.get("coach") or "").strip()
+    if coach_name:
+        st.session_state.coach = coach_name
+        st.session_state.coach_lauft_key = coach_name
+        st.session_state.coach_lauft_widget = coach_name
+
+    # Diagnostik-Typ & Sportart aus booked_diagnostics / running_test ableiten
+    booked = appt.get("booked_diagnostics") or []
+    diag_text = " ".join(
+        f"{d.get('number', '')} {d.get('name', '')}" for d in booked if isinstance(d, dict)
+    ).upper()
+    if "RUNNING" in diag_text or "RUN" in diag_text or "running_test" in data:
+        if st.session_state.get("sportart", "Bitte wählen...") == "Bitte wählen...":
+            st.session_state.sportart = "Laufen"
+        tier = "GOLD" if "GOLD" in diag_text else ("WHITE" if "WHITE" in diag_text else "BLUE")
+        diag_lauf = f"Running {tier}"
+        st.session_state.diagnostik_type_lauf = diag_lauf
+        st.session_state.diagnostik_type = diag_lauf
+        st.session_state.diagnostik_type_lauft_widget = diag_lauf
+    elif "CYCL" in diag_text or "RAD" in diag_text or "BIKE" in diag_text:
+        if st.session_state.get("sportart", "Bitte wählen...") == "Bitte wählen...":
+            st.session_state.sportart = "Radsport"
+        tier = "GOLD" if "GOLD" in diag_text else ("WHITE" if "WHITE" in diag_text else "BLUE")
+        diag_rad = f"Cycling {tier}"
+        st.session_state.diagnostik_type_rad = diag_rad
+        st.session_state.diagnostik_type = diag_rad
+
+    imported_parts = []
+    if full_name:
+        imported_parts.append("Basisdaten")
+
+    # 2. Körperfettwerte (Parizkova 10-Falten)
+    skinfolds = data.get("skinfolds_in_mm")
+    if isinstance(skinfolds, dict) and skinfolds:
+        sf_key_map = [
+            ("cheek", "Wange"),
+            ("chin", "Kinn"),
+            ("front_axillary_fold", "Achselfalte vorn"),
+            ("tenth_rib", "10. Rippe"),
+            ("abdomen", "Bauch (Nabel)"),
+            ("side", "Spina illiaca"),
+            ("thigh", "Oberschenkel"),
+            ("back", "Rücken"),
+            ("triceps", "Triceps"),
+            ("calf", "Wade"),
+        ]
+        sf_rows = []
+        sf_sum = 0.0
+        for json_key, label in sf_key_map:
+            vals = skinfolds.get(json_key)
+            if isinstance(vals, (list, tuple)):
+                m1 = float(vals[0]) if len(vals) > 0 and vals[0] is not None else 0.0
+                m2 = float(vals[1]) if len(vals) > 1 and vals[1] is not None else 0.0
+                m3 = float(vals[2]) if len(vals) > 2 and vals[2] is not None else 0.0
+            else:
+                m1 = m2 = m3 = 0.0
+            sf_rows.append({"Falte": label, "M1": m1, "M2": m2, "M3": m3})
+            sf_sum += (m1 + m2 + m3) / 3.0
+        st.session_state.df_sf = pd.DataFrame(sf_rows)
+        for _k in ("edited_sf_key", "edited_sf_rad_key"):
+            if _k in st.session_state:
+                del st.session_state[_k]
+        if sf_sum > 0:
+            calc_bf = max(0.0, round((22.32 * float(np.log10(sf_sum))) - 29.2, 1))
+            st.session_state.body_fat_pct = calc_bf
+            st.session_state.bf_lauft_key = calc_bf
+            st.session_state.bf_lauft_widget = calc_bf
+        imported_parts.append("Körperfett")
+
+    # 3. Sprint-Laktatwerte (VLamax)
+    vla_lac = data.get("vlamax_lactate_in_mmol_per_l")
+    if isinstance(vla_lac, dict) and vla_lac:
+        sprint_map = [
+            ("rest_1", "Ruhelaktat 1"),
+            ("rest_2", "Ruhelaktat 2"),
+            ("rest_3", "Ruhelaktat 3"),
+            ("minute_0", "Nachbelastung Min 0"),
+            ("minute_2", "Nachbelastung Min 2"),
+            ("minute_3", "Nachbelastung Min 3"),
+            ("minute_4", "Nachbelastung Min 4"),
+            ("minute_5", "Nachbelastung Min 5"),
+            ("minute_6", "Nachbelastung Min 6"),
+            ("minute_7", "Nachbelastung Min 7"),
+            ("minute_8", "Nachbelastung Min 8"),
+            ("minute_9", "Nachbelastung Min 9"),
+            ("minute_10", "Nachbelastung Min 10"),
+        ]
+        sp_rows = []
+        for json_key, label in sprint_map:
+            val = vla_lac.get(json_key)
+            sp_rows.append({
+                "Messpunkt": label,
+                "Laktat (mmol/l)": float(val) if val is not None else 0.0,
+            })
+        st.session_state.df_sprint_lac = pd.DataFrame(sp_rows)
+        if "sprint_lac_editor_key" in st.session_state:
+            del st.session_state["sprint_lac_editor_key"]
+        imported_parts.append("Sprint-Laktat")
+
+    # 4. Lauf-Stufentest (Laktat & HF)
+    run_test = data.get("running_test")
+    if isinstance(run_test, dict) and run_test:
+        proto = str(run_test.get("protocol") or "").lower()
+        if "three" in proto or "3" in proto:
+            proto_label = "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)"
+            v_inc = 0.278
+        else:
+            proto_label = "HYCYS Standart (5min / +0,4m/s)"
+            v_inc = 0.400
+        st.session_state.last_test_type = proto_label
+        st.session_state.test_type_lauft_widget = proto_label
+        st.session_state.v_increment = v_inc
+
+        rest_lac = run_test.get("resting_lactate_in_mmol_per_l")
+        rest_hr = run_test.get("resting_heart_rate_in_bpm")
+        stages = run_test.get("stages") or []
+
+        run_rows = [{
+            "Stufe": "Ruhe",
+            "v (m/s)": 0.0,
+            "v (min/km)": "-",
+            "Laktat": float(rest_lac) if rest_lac is not None else None,
+            "HF": int(round(float(rest_hr))) if rest_hr is not None else None,
+        }]
+        for idx, stg in enumerate(stages, start=1):
+            if not isinstance(stg, dict):
+                continue
+            v_s = stg.get("speed_in_meters_per_second")
+            v_f = round(float(v_s), 2) if v_s is not None else 0.0
+            lac_s = stg.get("lactate_in_mmol_per_l")
+            hr_s = stg.get("heart_rate_in_bpm")
+            run_rows.append({
+                "Stufe": f"Stufe {idx}",
+                "v (m/s)": v_f,
+                "v (min/km)": format_pace_mmss(v_f) if v_f > 0 else "-",
+                "Laktat": float(lac_s) if lac_s is not None else None,
+                "HF": int(round(float(hr_s))) if hr_s is not None else None,
+            })
+
+        st.session_state.df_lauftest_input = pd.DataFrame(run_rows)
+        anzahl_new = max(1, len(stages))
+        start_v_new = float(stages[0].get("speed_in_meters_per_second", 2.4)) if stages else float(st.session_state.get("start_v", 2.4))
+        st.session_state.anzahl = anzahl_new
+        st.session_state.anzahl_lauft_widget = anzahl_new
+        st.session_state.start_v = start_v_new
+        st.session_state.start_v_lauft_widget = start_v_new
+        st.session_state.last_sync_params = (anzahl_new, round(start_v_new, 4), round(v_inc, 4))
+        st.session_state.lauftest_locked_from_json = True
+        if "lauftest_lac_editor_key" in st.session_state:
+            del st.session_state["lauftest_lac_editor_key"]
+        imported_parts.append(f"Stufentest ({len(stages)} Stufen)")
+
+    msg = f"JSON geladen ({full_name or 'Athlet'}): " + ", ".join(imported_parts)
+    return True, msg
+
+
+def _apply_gdrive_test_package(test_pkg: dict):
+    """Lädt JSON + zugeordnete Rohdateien (.srm, .fit, .xlsx/.csv) aus Google Drive in die App."""
+    service, err = _get_gdrive_service()
+    if service is None:
+        return False, err
+
+    class _DriveFileObj(io.BytesIO):
+        def __init__(self, data: bytes, name: str):
+            super().__init__(data)
+            self.name = name
+            self.size = len(data)
+
+    jdata = test_pkg.get("json_data") or {}
+    ok_j, msg_j = import_diagnostic_json(jdata)
+    if not ok_j:
+        return False, msg_j
+
+    # Vorhandene Datei-Caches leeren, damit keine Reste eines früheren Tests bleiben
+    for _ck in (
+        "cached_rad_sprint_file", "cached_rad_spiro_file", "cached_rad_fit_file",
+        "cached_lauf_spiro_file", "cached_lauf_ramp_file",
+        "last_uploaded_sprint", "last_uploaded_rad_spiro", "last_uploaded_rad_fit",
+        "last_uploaded_file", "last_uploaded_ramp_file",
+    ):
+        if _ck in st.session_state:
+            del st.session_state[_ck]
+    st.session_state.rad_auswertung_gestartet = False
+    st.session_state.lauf_auswertung_gestartet = False
+
+    forced_sport = test_pkg.get("forced_sportart")
+
+    loaded_labels = ["JSON"]
+    spiro_candidates = []
+    for mf in test_pkg.get("matched_files", []):
+        fname = mf["name"]
+        ext = os.path.splitext(fname)[1].lower()
+        if ext == ".srm":
+            if forced_sport == "Laufen":
+                continue
+            raw_bytes = _download_gdrive_file_bytes(service, mf["id"])
+            st.session_state["cached_rad_sprint_file"] = _DriveFileObj(raw_bytes, fname)
+            loaded_labels.append(f"Sprint: {fname}")
+        elif ext == ".fit":
+            if forced_sport == "Laufen":
+                continue
+            raw_bytes = _download_gdrive_file_bytes(service, mf["id"])
+            st.session_state["cached_rad_fit_file"] = _DriveFileObj(raw_bytes, fname)
+            loaded_labels.append(f"FIT: {fname}")
+        elif ext in (".xlsx", ".csv"):
+            raw_bytes = _download_gdrive_file_bytes(service, mf["id"])
+            f_obj = _DriveFileObj(raw_bytes, fname)
+            disc = _detect_spiro_discipline_from_bytes(raw_bytes, fname)
+            spiro_candidates.append((f_obj, fname, disc))
+
+    # Spirodateien auf Radsport & Laufen (inkl. Stufe/Rampe getrennt) verteilen
+    rad_spiros = [c for c in spiro_candidates if c[2] == "rad"]
+    lauf_spiros = [c for c in spiro_candidates if c[2] == "lauf"]
+    unk_spiros = [c for c in spiro_candidates if c[2] == "unknown"]
+
+    appt = jdata.get("appointment") or {}
+    booked = appt.get("booked_diagnostics") or []
+    diag_txt = " ".join(f"{d.get('number', '')} {d.get('name', '')}" for d in booked if isinstance(d, dict)).upper()
+    is_rad_target = (forced_sport == "Radsport") or (
+        forced_sport is None and (
+            bool(rad_spiros) or "CYCL" in diag_txt or "RAD" in diag_txt or "BIKE" in diag_txt
+        ) and not bool(lauf_spiros)
+    )
+
+    if unk_spiros:
+        if is_rad_target:
+            rad_spiros.extend(unk_spiros)
+        else:
+            lauf_spiros.extend(unk_spiros)
+
+    if forced_sport != "Laufen" and rad_spiros:
+        st.session_state["cached_rad_spiro_file"] = rad_spiros[0][0]
+        loaded_labels.append(f"Rad-Spiro: {rad_spiros[0][1]}")
+
+    if forced_sport != "Radsport" and lauf_spiros:
+        ramp_list = [c for c in lauf_spiros if any(k in _normalize_name_token(c[1]) for k in ("rampe", "ramp", "vo2"))]
+        stage_list = [c for c in lauf_spiros if c not in ramp_list]
+        if len(lauf_spiros) >= 2 and ramp_list:
+            main_lauf = stage_list[0] if stage_list else lauf_spiros[0]
+            ramp_lauf = ramp_list[0]
+            st.session_state["cached_lauf_spiro_file"] = main_lauf[0]
+            st.session_state["cached_lauf_ramp_file"] = ramp_lauf[0]
+            st.session_state["separate_ramp_checkbox"] = True
+            st.session_state["saved_separate_ramp_lauf"] = True
+            loaded_labels.append(f"Lauf-Stufe: {main_lauf[1]}")
+            loaded_labels.append(f"Lauf-Rampe: {ramp_lauf[1]}")
+        else:
+            st.session_state["cached_lauf_spiro_file"] = lauf_spiros[0][0]
+            st.session_state["separate_ramp_checkbox"] = False
+            st.session_state["saved_separate_ramp_lauf"] = False
+            loaded_labels.append(f"Lauf-Spiro: {lauf_spiros[0][1]}")
+
+    if forced_sport in ("Radsport", "Laufen"):
+        st.session_state.sportart = forced_sport
+    elif st.session_state.get("sportart", "Bitte wählen...") == "Bitte wählen...":
+        st.session_state.sportart = "Radsport" if is_rad_target else "Laufen"
+
+    return True, {
+        "title": f"Aus Drive geladen ({test_pkg.get('full_name', 'Athlet')})",
+        "items": loaded_labels,
+    }
+
+
+_cur_coach_drive = st.session_state.get("logged_in_coach", st.session_state.get("coach", ""))
+_coach_loc_drive = COACH_LOCATION_MAP.get(str(_cur_coach_drive or "").strip())
+if _coach_loc_drive:
+    _cache_key_drive = f"gdrive_inbox_cache_{_coach_loc_drive}"
+    with st.sidebar.expander(f"📂 Google Drive Rohdaten ({_coach_loc_drive})", expanded=False):
+        if st.button("🔄 Drive-Ordner laden / aktualisieren", key="btn_refresh_gdrive_inbox", use_container_width=True):
+            with st.spinner(f"Lade Rohdaten aus {_coach_loc_drive}..."):
+                _loc_res, _tests_res, _err_res = _scan_gdrive_inbox_for_coach(_cur_coach_drive)
+                st.session_state[_cache_key_drive] = (_tests_res, _err_res)
+        if _cache_key_drive in st.session_state:
+            _tests_cached, _err_cached = st.session_state[_cache_key_drive]
+            if _err_cached:
+                st.warning(_err_cached)
+            elif not _tests_cached:
+                st.info("Keine `.json`-Diagnostikdateien im Standort-Ordner gefunden.")
+            else:
+                _sel_drive_idx = st.selectbox(
+                    "Diagnostik auswählen",
+                    options=list(range(len(_tests_cached))),
+                    format_func=lambda i: _tests_cached[i]["label"],
+                    key="sel_gdrive_inbox_test",
+                )
+                _sel_pkg = _tests_cached[_sel_drive_idx]
+                if st.button("Daten aus Drive laden", type="primary", key="btn_load_gdrive_pkg", use_container_width=True):
+                    with st.spinner("Lade Dateien herunter..."):
+                        _ok_drv, _res_drv = _apply_gdrive_test_package(_sel_pkg)
+                        if _ok_drv:
+                            st.session_state["gdrive_load_summary"] = _res_drv
+                            st.session_state.pop("diag_json_import_msg", None)
+                            st.rerun()
+                        else:
+                            st.error(_res_drv)
+        _drv_sum = st.session_state.get("gdrive_load_summary")
+        if isinstance(_drv_sum, dict) and _drv_sum.get("items"):
+            import html as _html_drv
+            _title_html = _html_drv.escape(str(_drv_sum.get("title", "Aus Drive geladen")))
+            _items_html = "<br>".join(f"- {_html_drv.escape(str(it))}" for it in _drv_sum["items"])
+            st.markdown(
+                f'<div style="background-color: rgba(100, 168, 105, 0.14); border-left: 4px solid #64A869; '
+                f'border-radius: 6px; padding: 8px 10px; margin-top: 8px; font-size: 12px; line-height: 1.45; color: #000000;">'
+                f'<div style="font-weight: 700; margin-bottom: 4px;">{_title_html}</div>'
+                f'<div style="padding-left: 2px;">{_items_html}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+_manual_upload_exp = st.sidebar.expander("Diagnostik Daten Manuell hochladen", expanded=False)
+with _manual_upload_exp:
+    uploaded_diag_json = st.file_uploader(
+        "Diagnostik-Daten hochladen (.json)",
+        type=["json"],
+        key="hycys_diag_json_uploader",
+        help="Lädt Basisdaten, Körperfettwerte (10-Falten), Sprint-Laktatwerte und Lauf-Stufentest automatisch in die App.",
+    )
+    if uploaded_diag_json is not None:
+        import json as _json
+        import hashlib as _hashlib
+        _raw_json_bytes = uploaded_diag_json.getvalue()
+        _json_hash = _hashlib.md5(_raw_json_bytes).hexdigest()
+        if st.session_state.get("last_imported_diag_json_hash") != _json_hash:
+            try:
+                _parsed_diag = _json.loads(_raw_json_bytes.decode("utf-8"))
+                _ok_imp, _msg_imp = import_diagnostic_json(_parsed_diag)
+                st.session_state["last_imported_diag_json_hash"] = _json_hash
+                st.session_state["diag_json_import_msg"] = _msg_imp
+                st.session_state.pop("gdrive_load_summary", None)
+                if _ok_imp:
+                    st.rerun()
+            except Exception as _e_json:
+                st.error(f"Fehler beim Lesen der JSON-Datei: {_e_json}")
+    if st.session_state.get("diag_json_import_msg"):
+        st.success(st.session_state["diag_json_import_msg"])
+
 if "df_sf" not in st.session_state:
     sf_names = ["Wange", "Kinn", "Achselfalte vorn", "10. Rippe", "Bauch (Nabel)", "Spina illiaca", "Oberschenkel", "Rücken", "Triceps", "Wade"]
     st.session_state.df_sf = pd.DataFrame({"Falte": sf_names, "M1": [0.0]*10, "M2": [0.0]*10, "M3": [0.0]*10})
@@ -2574,44 +3139,60 @@ elif sportart == "Radsport":
     coach_options = list(HYCYS_COACH_LIST)
     kategorie_options = ["Hobby", "Age-Grouper", "Amateur", "Profi"]
 
-    # 0. File Uploaders placed at the very top of the sidebar (mit In-Memory-Cache für Sportart-Wechsel)
-    uploaded_sprint_raw = st.sidebar.file_uploader(
-        "Sprintdatei hochladen (.srm)", 
-        type=["srm"], 
-        key="sprint_file_key"
-    )
-    if uploaded_sprint_raw is not None:
-        st.session_state["cached_rad_sprint_file"] = CachedUploadedFile(uploaded_sprint_raw.getvalue(), uploaded_sprint_raw.name)
-    uploaded_sprint = uploaded_sprint_raw or st.session_state.get("cached_rad_sprint_file")
-    if uploaded_sprint_raw is None and uploaded_sprint is not None:
-        st.sidebar.caption(f"✅ Sprintdatei aktiv: `{uploaded_sprint.name}`")
+    # 0. File Uploaders (eingeklappt im gemeinsamen Menü "Diagnostik Daten Manuell hochladen")
+    with _manual_upload_exp:
+        uploaded_sprint_raw = st.file_uploader(
+            "Sprintdatei hochladen (.srm)", 
+            type=["srm"], 
+            key="sprint_file_key"
+        )
+        if uploaded_sprint_raw is not None:
+            st.session_state["cached_rad_sprint_file"] = CachedUploadedFile(uploaded_sprint_raw.getvalue(), uploaded_sprint_raw.name)
+        uploaded_sprint = uploaded_sprint_raw or st.session_state.get("cached_rad_sprint_file")
+        if uploaded_sprint_raw is None and uploaded_sprint is not None:
+            _c_act, _c_del = st.columns([0.82, 0.18])
+            _c_act.caption(f"✅ Sprintdatei aktiv: `{uploaded_sprint.name}`")
+            if _c_del.button("🗑️", key="btn_del_rad_sprint", help="Aktive Sprintdatei entfernen"):
+                st.session_state.pop("cached_rad_sprint_file", None)
+                st.session_state.pop("last_uploaded_sprint", None)
+                st.rerun()
 
-    uploaded_spiro_raw = st.sidebar.file_uploader(
-        "Spirodatei VO2max Rampe (10s) hochladen (.xlsx, .csv)", 
-        type=["xlsx", "csv"], 
-        key="spiro_rampe_key"
-    )
-    if uploaded_spiro_raw is not None:
-        st.session_state["cached_rad_spiro_file"] = CachedUploadedFile(uploaded_spiro_raw.getvalue(), uploaded_spiro_raw.name)
-    uploaded_spiro = uploaded_spiro_raw or st.session_state.get("cached_rad_spiro_file")
-    if uploaded_spiro_raw is None and uploaded_spiro is not None:
-        st.sidebar.caption(f"✅ Spirodatei aktiv: `{uploaded_spiro.name}`")
+        uploaded_spiro_raw = st.file_uploader(
+            "Spirodatei VO2max Rampe (10s) hochladen (.xlsx, .csv)", 
+            type=["xlsx", "csv"], 
+            key="spiro_rampe_key"
+        )
+        if uploaded_spiro_raw is not None:
+            st.session_state["cached_rad_spiro_file"] = CachedUploadedFile(uploaded_spiro_raw.getvalue(), uploaded_spiro_raw.name)
+        uploaded_spiro = uploaded_spiro_raw or st.session_state.get("cached_rad_spiro_file")
+        if uploaded_spiro_raw is None and uploaded_spiro is not None:
+            _c_act, _c_del = st.columns([0.82, 0.18])
+            _c_act.caption(f"✅ Spirodatei aktiv: `{uploaded_spiro.name}`")
+            if _c_del.button("🗑️", key="btn_del_rad_spiro", help="Aktive Spirodatei entfernen"):
+                st.session_state.pop("cached_rad_spiro_file", None)
+                st.session_state.pop("last_uploaded_rad_spiro", None)
+                st.rerun()
 
-    uploaded_fit_raw = st.sidebar.file_uploader(
-        "VO2max Rampe hochladen (.fit)", 
-        type=["fit"], 
-        key="fit_rampe_key"
-    )
-    if uploaded_fit_raw is not None:
-        st.session_state["cached_rad_fit_file"] = CachedUploadedFile(uploaded_fit_raw.getvalue(), uploaded_fit_raw.name)
-    uploaded_fit = uploaded_fit_raw or st.session_state.get("cached_rad_fit_file")
-    if uploaded_fit_raw is None and uploaded_fit is not None:
-        st.sidebar.caption(f"✅ .fit-Datei aktiv: `{uploaded_fit.name}`")
+        uploaded_fit_raw = st.file_uploader(
+            "VO2max Rampe hochladen (.fit)", 
+            type=["fit"], 
+            key="fit_rampe_key"
+        )
+        if uploaded_fit_raw is not None:
+            st.session_state["cached_rad_fit_file"] = CachedUploadedFile(uploaded_fit_raw.getvalue(), uploaded_fit_raw.name)
+        uploaded_fit = uploaded_fit_raw or st.session_state.get("cached_rad_fit_file")
+        if uploaded_fit_raw is None and uploaded_fit is not None:
+            _c_act, _c_del = st.columns([0.82, 0.18])
+            _c_act.caption(f"✅ .fit-Datei aktiv: `{uploaded_fit.name}`")
+            if _c_del.button("🗑️", key="btn_del_rad_fit", help="Aktive .fit-Datei entfernen"):
+                st.session_state.pop("cached_rad_fit_file", None)
+                st.session_state.pop("last_uploaded_rad_fit", None)
+                st.rerun()
 
-    st.sidebar.caption(
-        "Original SRM-Ergometer Datei (.srm), Spirodatei (.xlsx, .csv) und VO2max Rampe (.fit) hochladen. "
-        "Power (Watt), Zeit und Trittfrequenz werden automatisch ausgelesen."
-    )
+        st.caption(
+            "Original SRM-Ergometer Datei (.srm), Spirodatei (.xlsx, .csv) und VO2max Rampe (.fit) hochladen. "
+            "Power (Watt), Zeit und Trittfrequenz werden automatisch ausgelesen."
+        )
 
     if uploaded_sprint is not None and uploaded_sprint.name != st.session_state.get("last_uploaded_sprint"):
         st.session_state.last_uploaded_sprint = uploaded_sprint.name
@@ -3654,25 +4235,17 @@ elif sportart == "Radsport":
         col_rad_chart_u, col_rad_khm_u = st.columns([1.95, 1.05])
         with col_rad_chart_u:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>Fett & Kohlenhydrat Stoffwechsel</h3>", unsafe_allow_html=True)
-            _c_v2_rad, _c_km_rad = st.columns([1.35, 1.25])
-            with _c_v2_rad:
-                show_v2_galibier_rad = st.checkbox(
-                    "Version 2 - Galibier (AI Diagnostics) einblenden",
-                    value=False,
-                    key="show_v2_galibier_rad",
-                )
-            with _c_km_rad:
-                show_v2_km_band_rad = st.checkbox(
-                    "Km-Range (0,15–0,28) zeigen",
-                    value=False,
-                    disabled=not show_v2_galibier_rad,
-                    key="show_v2_km_band_rad",
-                )
+            show_v2_galibier_rad = st.checkbox(
+                "AI Diagnostics einblenden",
+                value=False,
+                key="show_v2_galibier_rad",
+            )
+            show_v2_km_band_rad = False
 
         with col_rad_khm_u:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>KH-Match</h3>", unsafe_allow_html=True)
             kh_sel_rad_u = st.slider(
-                "KH-Zufuhr (Input) [g KH/h]",
+                "KH-Zufuhr (Input) (g KH/h)",
                 min_value=10,
                 max_value=160,
                 value=int(round(carb_intake)),
@@ -3729,7 +4302,7 @@ elif sportart == "Radsport":
                     f"""
                     <div style="border:1px solid #F5F5F7; border-left:5px solid #4497C7; border-radius:6px; padding:10px 14px; background-color:#F5F5F7; margin-top:8px; font-size:12.5px; color:#000000;">
                         <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#4497C7;">
-                            Version 2 - Galibier (AI Diagnostics)
+                            AI Diagnostics
                         </div>
                         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; text-align:center;">
                             <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
@@ -3802,7 +4375,7 @@ elif sportart == "Radsport":
                     yaxis='y2'
                 ))
 
-                # Version 2 - Galibier (AI Diagnostics) Kurven + optionale Km-Range (0.15 - 0.28)
+                # AI Diagnostics Kurven + optionale Km-Range (0.15 - 0.28)
                 if show_v2_galibier_rad:
                     if show_v2_km_band_rad:
                         fig_met_u.add_trace(go.Scatter(
@@ -3812,7 +4385,7 @@ elif sportart == "Radsport":
                             fillcolor="rgba(68, 151, 199, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
-                            name="Fett Spannweite: Version 2 - Galibier (AI Diagnostics)",
+                            name="Fett Spannweite: AI Diagnostics",
                             yaxis="y",
                         ))
                         fig_met_u.add_trace(go.Scatter(
@@ -3822,7 +4395,7 @@ elif sportart == "Radsport":
                             fillcolor="rgba(205, 182, 99, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
-                            name="KH Spannweite: Version 2 - Galibier (AI Diagnostics)",
+                            name="KH Spannweite: AI Diagnostics",
                             yaxis="y2",
                         ))
 
@@ -3839,9 +4412,9 @@ elif sportart == "Radsport":
                         y=galibier_rad["ee_fat"],
                         mode="lines",
                         line=dict(color="#4497C7", width=3, dash="dot"),
-                        name="Fett: Version 2 - Galibier (AI Diagnostics) (kcal/h)",
+                        name="Fett: AI Diagnostics (kcal/h)",
                         customdata=_v2_rad_hover,
-                        hovertemplate="Fett (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
+                        hovertemplate="Fett (AI Diagnostics): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
                         yaxis="y",
                     ))
                     fig_met_u.add_trace(go.Scatter(
@@ -3849,9 +4422,9 @@ elif sportart == "Radsport":
                         y=galibier_rad["kh_g"],
                         mode="lines",
                         line=dict(color="#FFB938", width=3, dash="dot"),
-                        name="KH: Version 2 - Galibier (AI Diagnostics) (g/h)",
+                        name="KH: AI Diagnostics (g/h)",
                         customdata=_v2_rad_hover,
-                        hovertemplate="KH (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
+                        hovertemplate="KH (AI Diagnostics): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
                         yaxis="y2",
                     ))
                 if 0 < fatmax_power <= int(p_vals_r[-1]):
@@ -4284,26 +4857,37 @@ test_types = [
     "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)"
 ]
 
-# 1. Upload (Spiro file mit In-Memory-Cache für Sportart-Wechsel)
-uploaded_file_raw = st.sidebar.file_uploader("Spiro-Datei hochladen (.xlsx, .csv)", type=["xlsx", "csv"], key="uploaded_file_key")
-if uploaded_file_raw is not None:
-    st.session_state["cached_lauf_spiro_file"] = CachedUploadedFile(uploaded_file_raw.getvalue(), uploaded_file_raw.name)
-uploaded_file = uploaded_file_raw or st.session_state.get("cached_lauf_spiro_file")
-if uploaded_file_raw is None and uploaded_file is not None:
-    st.sidebar.caption(f"✅ Spirodatei aktiv: `{uploaded_file.name}`")
+# 1. Upload (eingeklappt im gemeinsamen Menü "Diagnostik Daten Manuell hochladen")
+with _manual_upload_exp:
+    uploaded_file_raw = st.file_uploader("Spiro-Datei hochladen (.xlsx, .csv)", type=["xlsx", "csv"], key="uploaded_file_key")
+    if uploaded_file_raw is not None:
+        st.session_state["cached_lauf_spiro_file"] = CachedUploadedFile(uploaded_file_raw.getvalue(), uploaded_file_raw.name)
+    uploaded_file = uploaded_file_raw or st.session_state.get("cached_lauf_spiro_file")
+    if uploaded_file_raw is None and uploaded_file is not None:
+        _c_act, _c_del = st.columns([0.82, 0.18])
+        _c_act.caption(f"✅ Spirodatei aktiv: `{uploaded_file.name}`")
+        if _c_del.button("🗑️", key="btn_del_lauf_spiro", help="Aktive Spirodatei entfernen"):
+            st.session_state.pop("cached_lauf_spiro_file", None)
+            st.session_state.pop("last_uploaded_file", None)
+            st.rerun()
 
-if "separate_ramp_checkbox" not in st.session_state and "saved_separate_ramp_lauf" in st.session_state:
-    st.session_state["separate_ramp_checkbox"] = st.session_state["saved_separate_ramp_lauf"]
-separate_ramp = st.sidebar.checkbox("Stufe und Rampe getrennt", key="separate_ramp_checkbox")
-st.session_state["saved_separate_ramp_lauf"] = separate_ramp
-uploaded_ramp = None
-if separate_ramp:
-    uploaded_ramp_raw = st.sidebar.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx, .csv)", type=["xlsx", "csv"], key="uploaded_ramp_key")
-    if uploaded_ramp_raw is not None:
-        st.session_state["cached_lauf_ramp_file"] = CachedUploadedFile(uploaded_ramp_raw.getvalue(), uploaded_ramp_raw.name)
-    uploaded_ramp = uploaded_ramp_raw or st.session_state.get("cached_lauf_ramp_file")
-    if uploaded_ramp_raw is None and uploaded_ramp is not None:
-        st.sidebar.caption(f"✅ Rampendatei aktiv: `{uploaded_ramp.name}`")
+    if "separate_ramp_checkbox" not in st.session_state and "saved_separate_ramp_lauf" in st.session_state:
+        st.session_state["separate_ramp_checkbox"] = st.session_state["saved_separate_ramp_lauf"]
+    separate_ramp = st.checkbox("Stufe und Rampe getrennt", key="separate_ramp_checkbox")
+    st.session_state["saved_separate_ramp_lauf"] = separate_ramp
+    uploaded_ramp = None
+    if separate_ramp:
+        uploaded_ramp_raw = st.file_uploader("Rampendatei (Spiro, 10s Format) hochladen (.xlsx, .csv)", type=["xlsx", "csv"], key="uploaded_ramp_key")
+        if uploaded_ramp_raw is not None:
+            st.session_state["cached_lauf_ramp_file"] = CachedUploadedFile(uploaded_ramp_raw.getvalue(), uploaded_ramp_raw.name)
+        uploaded_ramp = uploaded_ramp_raw or st.session_state.get("cached_lauf_ramp_file")
+        if uploaded_ramp_raw is None and uploaded_ramp is not None:
+            _c_act, _c_del = st.columns([0.82, 0.18])
+            _c_act.caption(f"✅ Rampendatei aktiv: `{uploaded_ramp.name}`")
+            if _c_del.button("🗑️", key="btn_del_lauf_ramp", help="Aktive Rampendatei entfernen"):
+                st.session_state.pop("cached_lauf_ramp_file", None)
+                st.session_state.pop("last_uploaded_ramp_file", None)
+                st.rerun()
 
 # 2. Testprotokoll (eingeklappt)
 if "selected_threshold_model" not in st.session_state:
@@ -4405,7 +4989,7 @@ def _on_test_type_change():
             pausendauer_sec=int(st.session_state.pausendauer),
             vorlauf_sec=_det_rest,
         )
-    if "df_lauftest_input" in st.session_state:
+    if "df_lauftest_input" in st.session_state and not st.session_state.get("lauftest_locked_from_json"):
         del st.session_state["df_lauftest_input"]
     if "lauftest_lac_editor_key" in st.session_state:
         del st.session_state["lauftest_lac_editor_key"]
@@ -7530,25 +8114,19 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
         col_stoff_chart, col_stoff_khm = st.columns([1.95, 1.05])
         with col_stoff_chart:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>Fett & Kohlenhydrat Stoffwechsel</h3>", unsafe_allow_html=True)
-            _c_v2_lauf, _c_km_lauf, _c_sp_lauf = st.columns([1.35, 1.05, 1.25])
+            _c_v2_lauf, _c_sp_lauf = st.columns([1.0, 1.0])
             with _c_v2_lauf:
                 show_v2_galibier_lauf = st.checkbox(
-                    "Version 2 - Galibier (AI Diagnostics) einblenden",
+                    "AI Diagnostics einblenden",
                     value=False,
                     key="show_v2_galibier_lauf",
                 )
-            with _c_km_lauf:
-                show_v2_km_band_lauf = st.checkbox(
-                    "Km-Range (0,15–0,28) zeigen",
-                    value=False,
-                    disabled=not show_v2_galibier_lauf,
-                    key="show_v2_km_band_lauf",
-                )
+            show_v2_km_band_lauf = False
             with _c_sp_lauf:
                 show_spiro_met_curves = False
                 if len(spiro_v_meas) >= 2:
                     show_spiro_met_curves = st.checkbox(
-                        "Version 3 - Gemessen Spiro einblenden",
+                        "Gemessene Spiro Werte einblenden",
                         value=False,
                         key="show_spiro_met_curves_lauf",
                     )
@@ -7556,7 +8134,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
         with col_stoff_khm:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>KH-Match</h3>", unsafe_allow_html=True)
             kh_sel_lauf = st.slider(
-                "KH-Zufuhr (Input) [g KH/h]",
+                "KH-Zufuhr (Input) (g KH/h)",
                 min_value=10,
                 max_value=160,
                 value=int(round(kh_intake_lauf)),
@@ -7617,7 +8195,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     f"""
                     <div style="border:1px solid #F5F5F7; border-left:5px solid #4497C7; border-radius:6px; padding:10px 14px; background-color:#F5F5F7; margin-top:8px; font-size:12.5px; color:#000000;">
                         <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#4497C7;">
-                            Version 2 - Galibier (AI Diagnostics)
+                            AI Diagnostics
                         </div>
                         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; text-align:center;">
                             <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
@@ -7717,7 +8295,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 )
             )
 
-            # Optionale Kurven: Version 2 - Galibier (AI Diagnostics)
+            # Optionale Kurven: AI Diagnostics
             if show_v2_galibier_lauf:
                 _v2_fat_vis = galibier_lauf["ee_fat"][valid_ener_mask]
                 _v2_fat_g_vis = galibier_lauf["fat_g"][valid_ener_mask]
@@ -7739,7 +8317,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             fillcolor="rgba(68, 151, 199, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
-                            name="Fett Spannweite: Version 2 - Galibier (AI Diagnostics)",
+                            name="Fett Spannweite: AI Diagnostics",
                             yaxis="y",
                         )
                     )
@@ -7751,7 +8329,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             fillcolor="rgba(205, 182, 99, 0.13)",
                             line=dict(color="rgba(255,255,255,0)"),
                             hoverinfo="skip",
-                            name="KH Spannweite: Version 2 - Galibier (AI Diagnostics)",
+                            name="KH Spannweite: AI Diagnostics",
                             yaxis="y2",
                         )
                     )
@@ -7770,9 +8348,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         y=_v2_fat_vis,
                         mode="lines",
                         line=dict(color="#4497C7", width=3, dash="dot"),
-                        name="Fett: Version 2 - Galibier (AI Diagnostics) (kcal/h)",
+                        name="Fett: AI Diagnostics (kcal/h)",
                         customdata=_v2_lauf_hover,
-                        hovertemplate="Fett (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
+                        hovertemplate="Fett (AI Diagnostics): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
                         yaxis="y",
                     )
                 )
@@ -7782,14 +8360,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         y=_v2_kh_g_vis,
                         mode="lines",
                         line=dict(color="#FFB938", width=3, dash="dot"),
-                        name="KH: Version 2 - Galibier (AI Diagnostics) (g/h)",
+                        name="KH: AI Diagnostics (g/h)",
                         customdata=_v2_lauf_hover,
-                        hovertemplate="KH (Version 2 - Galibier (AI Diagnostics)): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
+                        hovertemplate="KH (AI Diagnostics): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
                         yaxis="y2",
                     )
                 )
 
-            # Optionale Vergleichskurven: Version 3 - Gemessen Spiro
+            # Optionale Vergleichskurven: Gemessene Spiro Werte
             if show_spiro_met_curves and len(spiro_v_meas) >= 2:
                 from scipy.interpolate import PchipInterpolator
                 _sp_order = np.argsort(spiro_v_meas)
@@ -7830,9 +8408,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             y=_sp_f_smooth,
                             mode="lines",
                             line=dict(color="#2CB7C1", width=3, dash="dash"),
-                            name="Fett: Version 3 - Gemessen Spiro (kcal/h)",
+                            name="Fett: Gemessene Spiro Werte (kcal/h)",
                             customdata=_sp_custom_smooth,
-                            hovertemplate="Fett (Version 3 - Gemessen Spiro): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h)<extra></extra>",
+                            hovertemplate="Fett (Gemessene Spiro Werte): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h)<extra></extra>",
                             yaxis="y",
                         )
                     )
@@ -7842,9 +8420,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             y=_sp_f_unique,
                             mode="markers",
                             marker=dict(symbol="circle", size=8, color="#2CB7C1", line=dict(width=1.5, color="#FFFFFF")),
-                            name="Fett Stufenwert (Version 3 - Gemessen Spiro)",
+                            name="Fett Stufenwert (Gemessene Spiro Werte)",
                             customdata=_sp_custom_pts,
-                            hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>Fett (Version 3 - Gemessen Spiro): <b>%{customdata[2]} g/h</b> (%{customdata[3]} kcal/h)<extra></extra>",
+                            hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>Fett (Gemessene Spiro Werte): <b>%{customdata[2]} g/h</b> (%{customdata[3]} kcal/h)<extra></extra>",
                             showlegend=False,
                             yaxis="y",
                         )
@@ -7857,9 +8435,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             y=_sp_k_smooth,
                             mode="lines",
                             line=dict(color="#CDB663", width=3, dash="dash"),
-                            name="KH: Version 3 - Gemessen Spiro (g/h)",
+                            name="KH: Gemessene Spiro Werte (g/h)",
                             customdata=_sp_custom_smooth,
-                            hovertemplate="KH (Version 3 - Gemessen Spiro): <b>%{customdata[2]} g/h KH</b> (%{customdata[3]} kcal/h)<extra></extra>",
+                            hovertemplate="KH (Gemessene Spiro Werte): <b>%{customdata[2]} g/h KH</b> (%{customdata[3]} kcal/h)<extra></extra>",
                             yaxis="y2",
                         )
                     )
@@ -7869,9 +8447,9 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                             y=_sp_k_unique,
                             mode="markers",
                             marker=dict(symbol="circle", size=8, color="#CDB663", line=dict(width=1.5, color="#FFFFFF")),
-                            name="KH Stufenwert (Version 3 - Gemessen Spiro)",
+                            name="KH Stufenwert (Gemessene Spiro Werte)",
                             customdata=_sp_custom_pts,
-                            hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>KH (Version 3 - Gemessen Spiro): <b>%{customdata[4]} g/h</b> (%{customdata[5]} kcal/h)<extra></extra>",
+                            hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>KH (Gemessene Spiro Werte): <b>%{customdata[4]} g/h</b> (%{customdata[5]} kcal/h)<extra></extra>",
                             showlegend=False,
                             yaxis="y2",
                         )
