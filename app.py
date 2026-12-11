@@ -282,6 +282,7 @@ _PERSIST_SKIP_KEYS = {
     "spiro_rampe_key",
     "fit_rampe_key",
     "hycys_diag_json_uploader",
+    "gdrive_sa_sidebar_uploader",
     "btn_refresh_gdrive_inbox",
     "btn_load_gdrive_pkg",
     "lauftest_lac_editor_key",
@@ -541,7 +542,7 @@ def format_pace_mmss(v_ms):
     return f"{m:02d}:{s:02d}"
 
 
-DEFAULT_GDRIVE_ROOT_LINK = "https://drive.google.com/drive/folders/1Deg3OVDz19GLBervdQprPCZ-8MIkVGD5"
+DEFAULT_GDRIVE_ROOT_LINK = "https://drive.google.com/drive/folders/1yKzA-U67qlZ1GVgsspr-DrcgyLPEhWNm"
 
 
 def _sanitize_filename_part(val: str) -> str:
@@ -1074,11 +1075,22 @@ def _get_gdrive_service():
     if creds is None or not getattr(creds, "valid", True):
         try:
             if "gcp_service_account" in st.secrets:
+                _sa_sec = dict(st.secrets["gcp_service_account"])
+                if _sa_sec.get("token_uri") == "https://oauth2.google.com/token":
+                    _sa_sec["token_uri"] = "https://oauth2.googleapis.com/token"
                 creds = service_account.Credentials.from_service_account_info(
-                    dict(st.secrets["gcp_service_account"]), scopes=scopes
+                    _sa_sec, scopes=scopes
                 )
         except Exception:
             pass
+
+    if creds is None and st.session_state.get("runtime_gdrive_sa_info"):
+        try:
+            creds = service_account.Credentials.from_service_account_info(
+                dict(st.session_state["runtime_gdrive_sa_info"]), scopes=scopes
+            )
+        except Exception:
+            creds = None
 
     if creds is None and os.path.isfile(sa_file):
         try:
@@ -1351,10 +1363,21 @@ def upload_files_to_gdrive(
             f"'{parent_id}' in parents and mimeType = 'application/vnd.google-apps.folder' "
             f"and trashed = false"
         )
-        res = service.files().list(
-            q=q, fields="files(id, name)", includeItemsFromAllDrives=True, supportsAllDrives=True
-        ).execute()
-        files = res.get("files", [])
+        files = []
+        page_tok = None
+        while True:
+            res = service.files().list(
+                q=q,
+                fields="nextPageToken, files(id, name)",
+                pageSize=1000,
+                pageToken=page_tok,
+                includeItemsFromAllDrives=True,
+                supportsAllDrives=True,
+            ).execute()
+            files.extend(res.get("files", []))
+            page_tok = res.get("nextPageToken")
+            if not page_tok:
+                break
         cand_lower = [c.strip().lower() for c in candidates]
         for f_obj in files:
             if f_obj["name"].strip().lower() in cand_lower:
@@ -1495,7 +1518,17 @@ def render_gdrive_upload_section(
             app_dir = os.path.dirname(os.path.abspath(__file__))
             sa_path = os.path.join(app_dir, "gdrive_service_account.json")
             tok_path = os.path.join(app_dir, "gdrive_token.json")
-            has_creds = os.path.isfile(sa_path) or os.path.isfile(tok_path)
+            _has_secrets_sa = False
+            try:
+                _has_secrets_sa = "gcp_service_account" in st.secrets
+            except Exception:
+                _has_secrets_sa = False
+            has_creds = (
+                os.path.isfile(sa_path)
+                or os.path.isfile(tok_path)
+                or _has_secrets_sa
+                or bool(st.session_state.get("runtime_gdrive_sa_info"))
+            )
             if not os.path.isdir(drive_link_in):
                 with st.expander("🔑 Google-Drive-Verbindung einrichten / ändern", expanded=not has_creds):
                     st.caption(
@@ -2949,7 +2982,8 @@ def _apply_gdrive_test_package(test_pkg: dict):
 
     forced_sport = test_pkg.get("forced_sportart")
 
-    loaded_labels = ["JSON"]
+    json_fname = (test_pkg.get("json_file") or {}).get("name")
+    loaded_labels = [f"JSON: {json_fname}" if json_fname else "JSON"]
     spiro_candidates = []
     for mf in test_pkg.get("matched_files", []):
         fname = mf["name"]
@@ -3038,25 +3072,63 @@ if _coach_loc_drive:
             _tests_cached, _err_cached = st.session_state[_cache_key_drive]
             if _err_cached:
                 st.warning(_err_cached)
+                if "Anmeldedaten" in str(_err_cached):
+                    st.caption(
+                        "Tipp für Streamlit Cloud: Service-Account-Schlüssel einmalig in den **Streamlit Secrets** "
+                        "unter `[gcp_service_account]` hinterlegen – oder hier für diese Sitzung hochladen:"
+                    )
+                    _sa_up = st.file_uploader(
+                        "Google Service-Account JSON (.json)",
+                        type=["json"],
+                        key="gdrive_sa_sidebar_uploader",
+                    )
+                    if _sa_up is not None:
+                        import json as _json_sa
+                        try:
+                            _sa_bytes = _sa_up.getvalue()
+                            _sa_dict = _json_sa.loads(_sa_bytes.decode("utf-8"))
+                            if _sa_dict.get("type") != "service_account":
+                                st.error("Auf Streamlit Cloud wird eine **Service-Account JSON** (`\"type\": \"service_account\"`) benötigt.")
+                            else:
+                                st.session_state["runtime_gdrive_sa_info"] = _sa_dict
+                                try:
+                                    _sa_target = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gdrive_service_account.json")
+                                    with open(_sa_target, "wb") as _f_sa:
+                                        _f_sa.write(_sa_bytes)
+                                except Exception:
+                                    pass
+                                _loc_res, _tests_res, _err_res = _scan_gdrive_inbox_for_coach(_cur_coach_drive)
+                                st.session_state[_cache_key_drive] = (_tests_res, _err_res)
+                                st.rerun()
+                        except Exception as _e_sa:
+                            st.error(f"Ungültige JSON-Datei: {_e_sa}")
             elif not _tests_cached:
                 st.info("Keine `.json`-Diagnostikdateien im Standort-Ordner gefunden.")
             else:
-                _sel_drive_idx = st.selectbox(
-                    "Diagnostik auswählen",
-                    options=list(range(len(_tests_cached))),
-                    format_func=lambda i: _tests_cached[i]["label"],
-                    key="sel_gdrive_inbox_test",
-                )
-                _sel_pkg = _tests_cached[_sel_drive_idx]
-                if st.button("Daten aus Drive laden", type="primary", key="btn_load_gdrive_pkg", use_container_width=True):
-                    with st.spinner("Lade Dateien herunter..."):
-                        _ok_drv, _res_drv = _apply_gdrive_test_package(_sel_pkg)
-                        if _ok_drv:
-                            st.session_state["gdrive_load_summary"] = _res_drv
-                            st.session_state.pop("diag_json_import_msg", None)
-                            st.rerun()
-                        else:
-                            st.error(_res_drv)
+                if sportart in ("Laufen", "Radsport"):
+                    _filtered_tests = [t for t in _tests_cached if t.get("forced_sportart") == sportart]
+                else:
+                    _filtered_tests = list(_tests_cached)
+
+                if not _filtered_tests:
+                    st.info(f"Keine {sportart}-Diagnostiken im Standort-Ordner gefunden.")
+                else:
+                    _sel_drive_idx = st.selectbox(
+                        "Diagnostik auswählen",
+                        options=list(range(len(_filtered_tests))),
+                        format_func=lambda i: _filtered_tests[i]["label"],
+                        key=f"sel_gdrive_inbox_test_{sportart}",
+                    )
+                    _sel_pkg = _filtered_tests[_sel_drive_idx]
+                    if st.button("Daten aus Drive laden", type="primary", key="btn_load_gdrive_pkg", use_container_width=True):
+                        with st.spinner("Lade Dateien herunter..."):
+                            _ok_drv, _res_drv = _apply_gdrive_test_package(_sel_pkg)
+                            if _ok_drv:
+                                st.session_state["gdrive_load_summary"] = _res_drv
+                                st.session_state.pop("diag_json_import_msg", None)
+                                st.rerun()
+                            else:
+                                st.error(_res_drv)
         _drv_sum = st.session_state.get("gdrive_load_summary")
         if isinstance(_drv_sum, dict) and _drv_sum.get("items"):
             import html as _html_drv
