@@ -2568,7 +2568,7 @@ def render_ans_coaching_diagrams(
             y=_wf_base_heights,
             marker=dict(
                 color="#2CB7C1",
-                line=dict(color=["#000000", "#2CB7C1", "#2CB7C1", "#2CB7C1", "#000000"], width=[2.0, 1.0, 1.0, 1.0, 2.0]),
+                line=dict(width=0),
             ),
             hoverinfo="x+text",
             hovertext=_wf_texts,
@@ -2581,10 +2581,21 @@ def render_ans_coaching_diagrams(
             base=_wf_delta_bases,
             marker=dict(
                 color=_wf_delta_colors,
-                line=dict(color=_wf_delta_colors, width=1.2),
+                line=dict(width=0),
             ),
             hoverinfo="x+text",
             hovertext=_wf_texts,
+            showlegend=False,
+        ))
+        # Einheitliche schwarze Umrandung um jeden gesamten Balken (wie Ist und Potenzial)
+        fig_wf.add_trace(go.Bar(
+            x=_wf_x,
+            y=_wf_top_vals,
+            marker=dict(
+                color="rgba(0,0,0,0)",
+                line=dict(color="#000000", width=2.0),
+            ),
+            hoverinfo="skip",
             showlegend=False,
         ))
 
