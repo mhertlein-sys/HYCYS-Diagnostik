@@ -56,19 +56,23 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     c_black     = (0, 0, 0)
     c_white     = (255, 255, 255)
 
+    _sora_scale = 0.86  # Sora läuft breiter als Arial -> Schriftgröße ans Original-PDF angleichen
+
     def draw_text(x, y, text, size=8.2, font_style='', color=c_black, font_name=None):
         """Draw text at (x, y) where y is top of the text cell."""
         fname = font_name or pdf_font
-        pdf.set_font(fname, font_style, size)
+        eff_size = size * _sora_scale if fname == 'Sora' else size
+        pdf.set_font(fname, font_style, eff_size)
         pdf.set_text_color(*color)
         txt = str(text)
         if fname == 'Arial':
             txt = txt.encode('latin-1', 'replace').decode('latin-1')
-        pdf.text(x, y + size * 0.85, txt)
+        pdf.text(x, y + eff_size * 0.85, txt)
 
     def draw_text_centered(cx, y, text, size=8.2, font_style='', color=c_black):
         """Draw text centered at x=cx."""
-        pdf.set_font(pdf_font, font_style, size)
+        eff_size = size * _sora_scale if pdf_font == 'Sora' else size
+        pdf.set_font(pdf_font, font_style, eff_size)
         txt = str(text)
         if pdf_font == 'Arial':
             txt = txt.encode('latin-1', 'replace').decode('latin-1')
@@ -95,7 +99,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         """Gold header box with centered label, value text below."""
         draw_rect(bx, by, bw, bh, fill_color=c_gold)
         draw_text_centered(bx + bw / 2.0, by + 1.5, label, size=8.2, font_style='B', color=c_white)
-        draw_text(bx + 5, by + bh + 0.8, value, size=val_size, color=c_dark_grey)
+        draw_text(bx + 5, by + bh + 3.0, value, size=val_size, color=c_dark_grey)
 
     def draw_gold_bar(bx, by, bw, bh, columns, val_size=7.6):
         """Draws a single gold bar with multiple columns of labels inside, and bold grey values below."""
@@ -105,7 +109,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
         for i, (label, value) in enumerate(columns):
             cx = bx + (i + 0.5) * col_w
             draw_text_centered(cx, by + 1.5, label, size=8.2, font_style='B', color=c_white)
-            draw_text_centered(cx, by + bh + 0.8, value, size=val_size, font_style='B', color=c_dark_grey)
+            draw_text_centered(cx, by + bh + 3.0, value, size=val_size, font_style='B', color=c_dark_grey)
 
     def page_logo(pg_num):
         """Draw small logo top-right (pages 2-5)."""
@@ -142,12 +146,12 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     label_x = 109.2
     value_x = 210.3
     info_y = [
-        (430.6, "Name",          athlete_name),
-        (440.9, "Geburtsdatum",  birthdate),
-        (470.4, "Coach",         coach),
-        (480.3, "Testdatum",     test_date),
-        (499.9, "Sportart",      sportart),
-        (509.8, "Kategorie",     kategorie),
+        (444.6, "Name",          athlete_name),
+        (454.9, "Geburtsdatum",  birthdate),
+        (484.4, "Coach",         coach),
+        (494.3, "Testdatum",     test_date),
+        (513.9, "Sportart",      sportart),
+        (523.8, "Kategorie",     kategorie),
     ]
     for y, lbl, val in info_y:
         draw_text(label_x, y, lbl,      size=7.6, color=c_black)
@@ -219,7 +223,17 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     for i, (wedge, autotext) in enumerate(zip(wedges, autotexts)):
         theta = np.deg2rad(wedge.theta1 + (wedge.theta2 - wedge.theta1) / 2.0)
         e = 0.12 if i == 0 else 0.0
-        d = 0.65 if i == 0 else 0.50  # Fett (wedge 0) moved further out (0.65) where the slice is wider
+        if i == 0:
+            if body_fat_pct < 9.0:
+                d = 0.80
+                autotext.set_fontsize(6.8)
+            elif body_fat_pct < 12.5:
+                d = 0.75
+                autotext.set_fontsize(7.2)
+            else:
+                d = 0.65
+        else:
+            d = 0.50
         x = (e + d) * np.cos(theta)
         y = (e + d) * np.sin(theta)
         autotext.set_position((x, y))
@@ -293,7 +307,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     fig, ax = plt.subplots(figsize=(7.4286, 3.65), dpi=300)
     ax.plot(df_sim['power'], df_sim['vo2ss'] * weight,
             color='#636362', linewidth=2.5, label=r'Sauerstoffaufnahme - $\mathbf{VO_2}$')
-    ax.set_ylabel(r'$\mathbf{VO_2}$ (ml/min)', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_ylabel(r'$\mathbf{VO_2}$ (ml/min)', color='#636362', fontsize=7.5, fontweight='bold', labelpad=8)
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(
         lambda v, _: f"{int(v):,}".replace(",", ".")))
@@ -305,7 +319,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ax2 = ax.twinx()
     ax2.plot(df_sim['power'], df_sim['vlass'],    color='#CDB663', linewidth=2.5, label='Laktatproduktion')
     ax2.plot(df_sim['power'], df_sim['vlaoxmax'], color='#2CB7C1', linewidth=2.5, label='Laktatabbau')
-    ax2.set_ylabel('Laktatkinetik (mmol/l/min)', color='#2CB7C1', fontsize=7.5, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik (mmol/l/min)', color='#2CB7C1', fontsize=7.5, fontweight='bold', labelpad=8)
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, 5.0)
     ax2.set_yticks(np.arange(0, 5.1, 0.5))
@@ -353,7 +367,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_xlabel('Leistung (Watt)', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_xlabel('Leistung (Watt)', color='#636362', fontsize=7.5, fontweight='bold', labelpad=8)
     ax.set_xlim(0, max_x)
     ax.set_xticks(np.arange(0, max_x + 1, 25))
     ax.tick_params(axis='x', labelcolor='#636362', labelsize=6.5, width=1.2)
@@ -493,7 +507,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
             label='Gesamtenergieverbrauch')
     ax.plot(df_sim['power'], _ee_fett_pdf, color='#2CB7C1', linewidth=2.5,
             label='Verbrauch von Fetten')
-    ax.set_ylabel('Energieverbrauch (kcal/h)', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_ylabel('Energieverbrauch (kcal/h)', color='#636362', fontsize=7.5, fontweight='bold', labelpad=8)
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(
         lambda v, _: f"{int(v):,}".replace(",", ".")))
@@ -505,7 +519,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     ax2 = ax.twinx()
     ax2.plot(df_sim['power'], _ee_kh_g_pdf, color='#CDB663', linewidth=2.5,
              label='Verbrauch von Kohlenhydraten')
-    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#CDB663', fontsize=7.5, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#CDB663', fontsize=7.5, fontweight='bold', labelpad=8)
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6.5, width=1.2)
     ax2.set_ylim(0, _max_y_kh)
     ax2.set_yticks(np.arange(0, _max_y_kh + 1, 50))
@@ -552,7 +566,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_xlabel('Leistung (Watt)', color='#636362', fontsize=7.5, fontweight='bold')
+    ax.set_xlabel('Leistung (Watt)', color='#636362', fontsize=7.5, fontweight='bold', labelpad=8)
     ax.set_xlim(0, max_x)
     ax.set_xticks(np.arange(0, max_x + 1, 25))
     ax.tick_params(axis='x', labelcolor='#636362', labelsize=6.5, width=1.2)
@@ -1051,7 +1065,7 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
 
     # Sprint Power vs Time chart
     fig, ax = plt.subplots(figsize=(4.4444, 2.5), dpi=300)
-    ax.plot(sprint_times, sprint_powers, color='#636362', linewidth=2.5)
+    ax.plot(sprint_times, sprint_powers, color='#636362', linewidth=1.3)
     try:
         if t_alak > 0 and t_bel > t_alak:
             ax.axvspan(0.0,    t_alak, color=(0.0, 0.631, 0.878), alpha=0.18)
@@ -1059,9 +1073,9 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     except Exception:
         pass
 
-    ax.set_ylabel('Leistung (Watt)', color='#636362', fontsize=6, fontweight='bold')
+    ax.set_ylabel('Leistung (Watt)', color='#636362', fontsize=6, fontweight='bold', labelpad=7)
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2)
-    ax.set_xlabel('Zeit (Sekunden)', color='#636362', fontsize=6, fontweight='bold')
+    ax.set_xlabel('Zeit (Sekunden)', color='#636362', fontsize=6, fontweight='bold', labelpad=7)
     ax.tick_params(axis='x', labelcolor='#636362', labelsize=6, width=1.2)
     ax.grid(True, which='both', linestyle='-', linewidth=1.0, color='#F5F5F7')
     for spine in ax.spines.values():

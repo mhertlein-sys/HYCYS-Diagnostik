@@ -147,14 +147,20 @@ div[data-testid="stFormSubmitButton"] > button:hover {
     background-color: #2CB7C1 !important;
     color: white !important;
 }
-[data-testid="stFileUploader"] button {
+[data-testid="stFileUploader"] section button {
     background-color: #2CB7C1 !important;
     color: white !important;
     border: none !important;
 }
-[data-testid="stFileUploader"] button:hover {
+[data-testid="stFileUploader"] section button:hover {
     background-color: #2CB7C1 !important;
     color: white !important;
+}
+[data-testid="stFileUploader"] [data-testid="stTooltipHoverTarget"] button,
+[data-testid="stTooltipHoverTarget"] button {
+    background-color: transparent !important;
+    color: #636362 !important;
+    border: none !important;
 }
 /* Schieberegler (st.slider) in HYCYS Türkis (#2CB7C1) statt Standard-Rot */
 div[data-baseweb="slider"] div[role="slider"] {
@@ -216,6 +222,16 @@ span[data-testid="stIconMaterial"],
     font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
 }
 </style>""", unsafe_allow_html=True)
+
+if st.session_state.get("sidebar_hidden", False):
+    st.markdown(
+        """<style>
+        section[data-testid="stSidebar"] { display: none !important; }
+        div[data-testid="collapsedControl"],
+        button[data-testid="stSidebarCollapsedControl"] { display: none !important; }
+        </style>""",
+        unsafe_allow_html=True,
+    )
 
 # --- COACH-ACCOUNTS, PASSWORTSCHUTZ & SITZUNGS-PERSISTENZ (RELOAD-SICHER + REMOTE-SUPPORT) ---
 import time
@@ -475,7 +491,7 @@ metadata_defaults = [
     ("weight", 72.3), 
     ("body_fat_pct", 0.0), 
     ("last_uploaded_file", None),
-    ("last_test_type", "HYCYS Standart (5min / +0,4m/s)"),
+    ("last_test_type", "HYCYS Standard (5min / +0,4m/s)"),
     ("start_v", 2.5),
     ("v_increment", 0.4),
     ("anzahl", 5),
@@ -1127,10 +1143,16 @@ def _get_gdrive_service():
     return build("drive", "v3", credentials=creds), None
 
 
-def _download_gdrive_file_bytes(service, file_id: str) -> bytes:
-    """Lädt eine Datei aus Google Drive als Bytes herunter."""
+def _download_gdrive_file_bytes(service, file_id: str, mime_type: str = None) -> bytes:
+    """Lädt eine Datei (oder exportiert Google Sheets als .xlsx) aus Google Drive als Bytes herunter."""
     from googleapiclient.http import MediaIoBaseDownload
-    request = service.files().get_media(fileId=file_id, supportsAllDrives=True)
+    if mime_type == "application/vnd.google-apps.spreadsheet":
+        request = service.files().export_media(
+            fileId=file_id,
+            mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    else:
+        request = service.files().get_media(fileId=file_id, supportsAllDrives=True)
     buf = io.BytesIO()
     downloader = MediaIoBaseDownload(buf, request)
     done = False
@@ -1170,7 +1192,7 @@ def _detect_spiro_discipline_from_bytes(raw_bytes: bytes, filename: str) -> str:
     fn_low = _normalize_name_token(filename)
     if any(k in fn_low for k in ("rad", "bike", "cycling", "ergo")):
         return "rad"
-    if any(k in fn_low for k in ("lauf", "run", "treadmill", "laufband")):
+    if any(k in fn_low for k in ("lauf", "run", "treadmill", "laufband", "stufe", "stufentest")):
         return "lauf"
     try:
         ext = os.path.splitext(filename)[1].lower()
@@ -1201,15 +1223,22 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
         return loc, [], err
 
     try:
-        res = service.files().list(
-            q=f"'{folder_id}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false",
-            fields="files(id, name, modifiedTime, size)",
-            orderBy="modifiedTime desc",
-            pageSize=200,
-            includeItemsFromAllDrives=True,
-            supportsAllDrives=True,
-        ).execute()
-        all_files = res.get("files", [])
+        all_files = []
+        _page_tok_inb = None
+        while True:
+            res = service.files().list(
+                q=f"'{folder_id}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false",
+                fields="nextPageToken, files(id, name, mimeType, modifiedTime, size)",
+                orderBy="modifiedTime desc",
+                pageSize=1000,
+                pageToken=_page_tok_inb,
+                includeItemsFromAllDrives=True,
+                supportsAllDrives=True,
+            ).execute()
+            all_files.extend(res.get("files", []))
+            _page_tok_inb = res.get("nextPageToken")
+            if not _page_tok_inb:
+                break
     except Exception as e_list:
         return loc, [], f"Fehler beim Lesen des Google-Drive-Ordners ({loc}): {e_list}"
 
@@ -1238,6 +1267,8 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
             diag_names = ", ".join(str(d.get("name") or d.get("number") or "") for d in booked if isinstance(d, dict))
             diag_upper = diag_names.upper()
             matched = [f for f in other_files if last_n and _match_surname_in_filename(last_n, f["name"])]
+            has_rad_diag = any(k in diag_upper for k in ("CYCL", "RAD", "BIKE"))
+            has_run_diag = any(k in diag_upper for k in ("RUN", "LAUF"))
             has_rad_files = any(
                 f["name"].lower().endswith((".srm", ".fit"))
                 or any(k in _normalize_name_token(f["name"]) for k in ("rad", "bike", "cycling", "ergo"))
@@ -1247,30 +1278,24 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
                 any(k in _normalize_name_token(f["name"]) for k in ("lauf", "run", "treadmill", "laufband"))
                 for f in matched
             )
-            is_tri = (
-                "TRI" in diag_upper
-                or (("CYCL" in diag_upper or "RAD" in diag_upper or "BIKE" in diag_upper) and ("RUN" in diag_upper or "LAUF" in diag_upper))
-                or (has_rad_files and has_lauf_files)
-            )
-            if is_tri:
-                for sp_lbl in ("Radsport", "Laufen"):
-                    tests.append({
-                        "label": f"{sp_lbl} – {full_n} ({disp_d})",
-                        "forced_sportart": sp_lbl,
-                        "json_file": jf,
-                        "json_data": jdata,
-                        "surname": last_n,
-                        "full_name": full_n,
-                        "matched_files": matched,
-                    })
+            if "TRI" in diag_upper or (has_rad_diag and has_run_diag):
+                sport_list = ("Radsport", "Laufen")
+            elif has_rad_diag:
+                sport_list = ("Radsport",)
+            elif has_run_diag:
+                sport_list = ("Laufen",)
+            elif has_rad_files and has_lauf_files:
+                sport_list = ("Radsport", "Laufen")
+            elif has_rad_files:
+                sport_list = ("Radsport",)
             else:
-                if "CYCL" in diag_upper or "RAD" in diag_upper or "BIKE" in diag_upper or has_rad_files:
-                    sport_lbl = "Radsport"
-                else:
-                    sport_lbl = "Laufen"
+                sport_list = ("Laufen",)
+
+            for sp_lbl in sport_list:
                 tests.append({
-                    "label": f"{sport_lbl} – {full_n} ({disp_d})",
-                    "forced_sportart": sport_lbl,
+                    "label": f"{sp_lbl} – {full_n} ({disp_d})",
+                    "forced_sportart": sp_lbl,
+                    "folder_id": folder_id,
                     "json_file": jf,
                     "json_data": jdata,
                     "surname": last_n,
@@ -1280,8 +1305,140 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
         except Exception:
             continue
 
-    return loc, tests, None
+    # Doppelte Einträge (gleiche Sportart + Athlet + Datum, z. B. 2 JSONs) deduplizieren (neueste zuerst behalten)
+    dedup_tests = []
+    seen_test_keys = set()
+    for t_item in tests:
+        t_key = (t_item.get("forced_sportart"), t_item.get("full_name", "").strip().lower(), t_item.get("label"))
+        if t_key not in seen_test_keys:
+            seen_test_keys.add(t_key)
+            dedup_tests.append(t_item)
 
+    return loc, dedup_tests, None
+
+
+
+def _serialize_session_val_for_backup(val):
+    """Konvertiert einen Session-State-Wert JSON-sicher für die HYCYS-Backup-Datei."""
+    import base64 as _b64
+    if val is None or isinstance(val, (bool, int, float, str)):
+        if isinstance(val, float) and (np.isnan(val) or np.isinf(val)):
+            return None
+        return val
+    if isinstance(val, np.generic):
+        return _serialize_session_val_for_backup(val.item())
+    if isinstance(val, (datetime.datetime, datetime.date)):
+        return val.isoformat()
+    if isinstance(val, io.BytesIO) and hasattr(val, "name"):
+        raw = val.getvalue() if hasattr(val, "getvalue") else val.read()
+        return {"__type__": "file", "name": str(val.name), "b64": _b64.b64encode(raw).decode("ascii")}
+    if isinstance(val, bytes):
+        return {"__type__": "bytes", "b64": _b64.b64encode(val).decode("ascii")}
+    if isinstance(val, pd.DataFrame):
+        df_clean = val.where(pd.notna(val), None)
+        return {
+            "__type__": "dataframe",
+            "columns": list(df_clean.columns),
+            "data": [[_serialize_session_val_for_backup(cell) for cell in row] for row in df_clean.values.tolist()],
+        }
+    if isinstance(val, np.ndarray):
+        return {"__type__": "ndarray", "data": [_serialize_session_val_for_backup(x) for x in val.tolist()]}
+    if isinstance(val, tuple):
+        return {"__type__": "tuple", "data": [_serialize_session_val_for_backup(x) for x in val]}
+    if isinstance(val, list):
+        return [_serialize_session_val_for_backup(x) for x in val]
+    if isinstance(val, dict):
+        return {str(k): _serialize_session_val_for_backup(v) for k, v in val.items()}
+    return None
+
+
+def _deserialize_session_val_from_backup(val):
+    """Stellt einen Wert aus der HYCYS-Backup-Datei wieder her."""
+    import base64 as _b64
+    if isinstance(val, dict):
+        t_tag = val.get("__type__")
+        if t_tag == "file":
+            raw = _b64.b64decode(val.get("b64", ""))
+            return CachedUploadedFile(raw, str(val.get("name", "datei")))
+        if t_tag == "bytes":
+            return _b64.b64decode(val.get("b64", ""))
+        if t_tag == "dataframe":
+            return pd.DataFrame(val.get("data", []), columns=val.get("columns", []))
+        if t_tag == "ndarray":
+            return np.array(val.get("data", []))
+        if t_tag == "tuple":
+            return tuple(_deserialize_session_val_from_backup(x) for x in val.get("data", []))
+        return {k: _deserialize_session_val_from_backup(v) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_deserialize_session_val_from_backup(x) for x in val]
+    return val
+
+
+def export_hycys_backup_bytes() -> bytes:
+    """Erstellt eine vollständige JSON-Backup-Datei der aktuellen Diagnostik inkl. Rohdateien."""
+    import json as _json
+    skip_exact = set(_PERSIST_SKIP_KEYS) | {
+        "hycys_password_authenticated", "_hycys_sid", "logged_in_coach",
+        "runtime_gdrive_sa_info", "hycys_login_coach_select",
+    }
+    snap = {}
+    for k, v in st.session_state.items():
+        ks = str(k)
+        if ks in skip_exact or any(ks.startswith(p) for p in _PERSIST_SKIP_PREFIXES):
+            continue
+        if ks.startswith("gdrive_inbox_cache_") or ks.startswith("sel_gdrive_inbox_test"):
+            continue
+        if ks.startswith("btn_") or ks.endswith("_download_btn") or ks.endswith("_gdrive_upload_btn"):
+            continue
+        ser = _serialize_session_val_for_backup(v)
+        if ser is not None or v is None:
+            snap[ks] = ser
+
+    payload = {
+        "__format__": "hycys-session-backup",
+        "version": 1,
+        "saved_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "athlete_name": str(st.session_state.get("athlete_name", "")),
+        "sportart": str(st.session_state.get("sportart", "")),
+        "data": snap,
+    }
+    return _json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+def import_hycys_backup_bytes(raw_bytes: bytes, source_filename: str = "Backup.json"):
+    """Lädt eine gespeicherte HYCYS-Backup-Datei und stellt die komplette Diagnostik wieder her."""
+    import json as _json
+    payload = _json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(payload, dict) or payload.get("__format__") != "hycys-session-backup":
+        return False, "Keine gültige HYCYS-Backup-Datei."
+
+    keep_keys = {
+        "hycys_password_authenticated", "_hycys_sid", "logged_in_coach",
+        "runtime_gdrive_sa_info", "hycys_login_coach_select",
+    }
+    for k_cur in list(st.session_state.keys()):
+        ks = str(k_cur)
+        if ks in keep_keys or ks.startswith("gdrive_inbox_cache_") or ks in _PERSIST_SKIP_KEYS:
+            continue
+        try:
+            del st.session_state[k_cur]
+        except Exception:
+            pass
+
+    for k_saved, v_saved in (payload.get("data") or {}).items():
+        if k_saved in _PERSIST_SKIP_KEYS or k_saved in keep_keys:
+            continue
+        try:
+            st.session_state[k_saved] = _deserialize_session_val_from_backup(v_saved)
+        except Exception:
+            pass
+
+    if "df_lauftest_input" in st.session_state:
+        st.session_state["lauftest_locked_from_json"] = True
+    st.session_state["active_diag_json_name"] = source_filename
+    ath = str(payload.get("athlete_name") or st.session_state.get("athlete_name") or "Athlet")
+    sp = str(payload.get("sportart") or st.session_state.get("sportart") or "")
+    return True, f"Backup geladen ({ath}" + (f" – {sp}" if sp else "") + ")"
 
 
 def upload_files_to_gdrive(
@@ -1292,6 +1449,11 @@ def upload_files_to_gdrive(
     athlete_folder_name: str,
     gender_str: str,
     root_folder_link_or_id: str,
+    backup_bytes: bytes = None,
+    backup_filename: str = None,
+    include_pdf: bool = True,
+    include_excel: bool = True,
+    include_backup: bool = True,
 ):
     """
     Speichert SOWOHL das PDF als auch die HYCYS-Excel-Rohdatendatei in Google Drive unter:
@@ -1312,11 +1474,17 @@ def upload_files_to_gdrive(
     if not raw_target:
         return False, "Bitte einen Google Drive Ordner-Link (oder lokalen Google-Drive-Pfad) hinterlegen."
 
-    files_to_save = [(pdf_filename, pdf_bytes, "application/pdf")]
-    if excel_bytes is not None and excel_filename:
+    files_to_save = []
+    if include_pdf and pdf_bytes is not None and pdf_filename:
+        files_to_save.append((pdf_filename, pdf_bytes, "application/pdf"))
+    if include_excel and excel_bytes is not None and excel_filename:
         files_to_save.append(
             (excel_filename, excel_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         )
+    if include_backup and backup_bytes is not None and backup_filename:
+        files_to_save.append((backup_filename, backup_bytes, "application/json"))
+    if not files_to_save:
+        return False, "Bitte mindestens eine Datei zum Speichern auswählen."
 
     # Fall A: Lokaler Google-Drive-Desktop-Pfad (falls auf dem Rechner gemountet)
     if os.path.isdir(raw_target):
@@ -1454,17 +1622,19 @@ def render_gdrive_upload_section(
     key_prefix: str,
     excel_bytes: bytes = None,
 ):
-    """Rendert die Download-Buttons (PDF + HYCYS Excel-Rohdaten) sowie die Google-Drive-Direktablage."""
+    """Rendert die Download-Buttons (PDF, HYCYS Excel, Diagnostik-Backup JSON) sowie die Google-Drive-Direktablage."""
     pdf_filename = format_hycys_pdf_filename(diagnostik_type, athlete_name, test_date)
     excel_filename = format_hycys_excel_filename(diagnostik_type, athlete_name, test_date)
+    backup_filename = (pdf_filename[:-4] if pdf_filename.lower().endswith(".pdf") else pdf_filename) + "_Backup.json"
+    backup_bytes = export_hycys_backup_bytes()
     athlete_folder = format_athlete_folder_name(athlete_name)
     gender_norm = str(gender_str or "männlich").strip().lower()
     gender_subfolder = "Frauen" if ("weib" in gender_norm or "frau" in gender_norm or gender_norm == "w") else "Männer"
 
     if excel_bytes is not None:
-        col_dl_pdf, col_dl_xls, col_gd = st.columns([1.0, 1.0, 1.3])
+        col_dl_pdf, col_dl_xls, col_dl_bak, col_gd = st.columns([1.0, 1.0, 1.0, 1.25])
     else:
-        col_dl_pdf, col_gd = st.columns([1.0, 1.4])
+        col_dl_pdf, col_dl_bak, col_gd = st.columns([1.0, 1.0, 1.25])
         col_dl_xls = None
 
     import inspect as _inspect_dl
@@ -1496,17 +1666,44 @@ def render_gdrive_upload_section(
                 **_dl_kwargs,
             )
 
+    with col_dl_bak:
+        st.download_button(
+            label="Backup herunterladen (.json)",
+            data=backup_bytes,
+            file_name=backup_filename,
+            mime="application/json",
+            use_container_width=True,
+            key=f"{key_prefix}_backup_download_btn",
+            **_dl_kwargs,
+        )
+
     with col_gd:
         default_drive_link = st.session_state.get("hycys_gdrive_root_link", DEFAULT_GDRIVE_ROOT_LINK)
         if not default_drive_link:
             default_drive_link = DEFAULT_GDRIVE_ROOT_LINK
-        with st.popover("PDF & Excel direkt in Google Drive ablegen", use_container_width=True):
+        with st.popover("Dateien in Google Drive ablegen", use_container_width=True):
             st.markdown(
                 f"**Ziel-Struktur in Google Drive:**  \n"
-                f"`📁 {gender_subfolder}` ➔ `📁 {athlete_folder}` ➔  \n"
-                f"• `📄 {pdf_filename}`  \n"
-                f"• `📊 {excel_filename}`"
+                f"`📁 {gender_subfolder}` ➔ `📁 {athlete_folder}`"
             )
+            _c_chk_pdf, _c_chk_xls, _c_chk_json = st.columns(3)
+            with _c_chk_pdf:
+                chk_pdf = st.checkbox("PDF", value=True, key=f"{key_prefix}_gd_chk_pdf")
+            with _c_chk_xls:
+                chk_xls = st.checkbox("XLSX", value=(excel_bytes is not None), disabled=(excel_bytes is None), key=f"{key_prefix}_gd_chk_xls")
+            with _c_chk_json:
+                chk_json = st.checkbox("JSON", value=True, key=f"{key_prefix}_gd_chk_json")
+
+            _sel_lines = []
+            if chk_pdf:
+                _sel_lines.append(f"• `📄 {pdf_filename}`")
+            if chk_xls and excel_bytes is not None:
+                _sel_lines.append(f"• `📊 {excel_filename}`")
+            if chk_json:
+                _sel_lines.append(f"• `💾 {backup_filename}`")
+            if _sel_lines:
+                st.markdown("  \n".join(_sel_lines))
+
             drive_link_in = st.text_input(
                 "Google Drive Hauptordner-Link (oder lokaler Drive-Pfad):",
                 value=default_drive_link,
@@ -1515,61 +1712,34 @@ def render_gdrive_upload_section(
             )
             st.session_state["hycys_gdrive_root_link"] = drive_link_in
 
-            app_dir = os.path.dirname(os.path.abspath(__file__))
-            sa_path = os.path.join(app_dir, "gdrive_service_account.json")
-            tok_path = os.path.join(app_dir, "gdrive_token.json")
-            _has_secrets_sa = False
-            try:
-                _has_secrets_sa = "gcp_service_account" in st.secrets
-            except Exception:
-                _has_secrets_sa = False
-            has_creds = (
-                os.path.isfile(sa_path)
-                or os.path.isfile(tok_path)
-                or _has_secrets_sa
-                or bool(st.session_state.get("runtime_gdrive_sa_info"))
-            )
-            if not os.path.isdir(drive_link_in):
-                with st.expander("🔑 Google-Drive-Verbindung einrichten / ändern", expanded=not has_creds):
-                    st.caption(
-                        "Für Ordner in **'Meine Ablage'** bitte eine **OAuth-Client JSON (Desktop-App)** hochladen (nutzt deinen eigenen Google-Speicherplatz). "
-                        "Ein **Service-Account JSON** funktioniert bei Google Drive nur in **'Geteilten Ablagen' (Shared Drives)**."
-                    )
-                    cred_upload = st.file_uploader(
-                        "Google JSON-Schlüsseldatei (.json) – OAuth-Client (Desktop) oder Service-Account",
-                        type=["json"],
-                        key=f"{key_prefix}_gdrive_cred_upload",
-                    )
-                    if cred_upload is not None:
-                        with open(sa_path, "wb") as f_cred:
-                            f_cred.write(cred_upload.getvalue())
-                        if os.path.isfile(tok_path):
-                            try:
-                                os.remove(tok_path)
-                            except Exception:
-                                pass
-                        st.success("Schlüsseldatei aktualisiert! Klicke jetzt unten auf Speichern.")
-
             if st.button(
-                f"PDF + Excel in '{gender_subfolder}/{athlete_folder}' speichern",
+                f"Ausgewählte Dateien in '{gender_subfolder}/{athlete_folder}' speichern",
                 type="primary",
                 use_container_width=True,
                 key=f"{key_prefix}_gdrive_upload_btn",
             ):
-                with st.spinner("Speichere PDF und HYCYS Excel-Auswertung in Google Drive..."):
-                    ok, msg = upload_files_to_gdrive(
-                        pdf_bytes=pdf_bytes,
-                        pdf_filename=pdf_filename,
-                        excel_bytes=excel_bytes,
-                        excel_filename=excel_filename,
-                        athlete_folder_name=athlete_folder,
-                        gender_str=gender_str,
-                        root_folder_link_or_id=drive_link_in,
-                    )
-                    if ok:
-                        st.success(msg)
-                    else:
-                        st.error(msg)
+                if not (chk_pdf or (chk_xls and excel_bytes is not None) or chk_json):
+                    st.warning("Bitte mindestens eine Datei (PDF, XLSX oder JSON) auswählen.")
+                else:
+                    with st.spinner("Speichere ausgewählte Dateien in Google Drive..."):
+                        ok, msg = upload_files_to_gdrive(
+                            pdf_bytes=pdf_bytes,
+                            pdf_filename=pdf_filename,
+                            excel_bytes=excel_bytes,
+                            excel_filename=excel_filename,
+                            athlete_folder_name=athlete_folder,
+                            gender_str=gender_str,
+                            root_folder_link_or_id=drive_link_in,
+                            backup_bytes=backup_bytes,
+                            backup_filename=backup_filename,
+                            include_pdf=chk_pdf,
+                            include_excel=chk_xls,
+                            include_backup=chk_json,
+                        )
+                        if ok:
+                            st.success(msg)
+                        else:
+                            st.error(msg)
 
 
 def render_centered_html_table(df: pd.DataFrame, highlight_first_row: bool = False):
@@ -2136,6 +2306,10 @@ def render_ans_coaching_diagrams(
     default_bf_delta: float = -1.5,
     key_prefix: str = "lauf",
     is_presentation: bool = False,
+    fatmax_ist: float = 0.0,
+    fatmax_pot: float = 0.0,
+    lo_ist: float = 0.0,
+    lo_pot: float = 0.0,
 ):
     """
     Rendert die Live Simulation physiologisches Profil (VO2max, VLamax, Fettanteil -> ANS)
@@ -2283,10 +2457,12 @@ def render_ans_coaching_diagrams(
     # Normierungs-Funktion (0..100 Skala analog HYCYS Referenzringen)
     if mode == "running":
         ref_params = {
-            "VO2max":     (60.0, 5.0,  False),
-            "VLamax":     (0.55, 0.10, True),
-            "Fettanteil": (13.0, 2.5,  True),
-            "ANS":        (3.5,  0.4,  False),
+            "VO2max":       (60.0,  5.0,  False),
+            "VLamax":       (0.55,  0.10, True),
+            "Fettanteil":   (13.0,  2.5,  True),
+            "ANS":          (3.5,   0.4,  False),
+            "Laufökonomie": (225.0, 20.0, True),
+            "Fatmax":       (3.0,   0.35, False),
         }
         fmt_ans_ist = f"{format_pace_mmss(ans_rel_0)}/km"
         fmt_ans_pot = f"{format_pace_mmss(ans_rel_pot)}/km"
@@ -2297,6 +2473,7 @@ def render_ans_coaching_diagrams(
             "Fettanteil": (13.0,  2.5,  True),
             "ANS_abs":    (300.0, 35.0, False),
             "ANS_rel":    (4.1,   0.45, False),
+            "Fatmax":     (2.75,  0.45, False),
         }
         fmt_ans_abs_ist = f"{ans_abs_0:.0f} W"
         fmt_ans_abs_pot = f"{ans_abs_pot:.0f} W"
@@ -2352,42 +2529,95 @@ def render_ans_coaching_diagrams(
             else:
                 return f"{v_val:.2f} W/kg" if use_rel else f"{v_val:.0f} W"
 
-        fig_wf = go.Figure(go.Waterfall(
-            name="ANS Brücke",
-            orientation="v",
-            measure=["absolute", "relative", "relative", "relative", "total"],
-            x=[
-                "<b>1. ANS (Ist)</b>",
-                f"<b>2. VO2max</b><br>({int(d_vo2_pct):+d} %)",
-                f"<b>3. VLamax</b><br>({int(d_vla_pct):+d} %)",
-                f"<b>4. Fettanteil</b><br>({bf_ist:.1f}% ➔ {bf_pot:.1f}%)",
-                "<b>5. ANS (Potenzial)</b>",
-            ],
-            y=[v0, step_vo2, step_vla, step_fat, 0],
-            text=[
-                _fmt_total(v0),
-                _fmt_delta(step_vo2, v0, v1),
-                _fmt_delta(step_vla, v1, v2),
-                _fmt_delta(step_fat, v2, v3),
-                f"<b>{_fmt_total(v3)}</b><br>(Gesamt: {_fmt_delta(total_gain, v0, v3)})",
-            ],
-            textposition="outside",
-            textinfo="text",
+        _wf_x = [
+            "<b>1. ANS (Ist)</b>",
+            f"<b>2. VO2max</b><br>({int(d_vo2_pct):+d} %)",
+            f"<b>3. VLamax</b><br>({int(d_vla_pct):+d} %)",
+            f"<b>4. Fettanteil</b><br>({bf_ist:.1f}% ➔ {bf_pot:.1f}%)",
+            "<b>5. ANS (Potenzial)</b>",
+        ]
+        _wf_base_heights = [
+            v0,
+            min(v0, v1),
+            min(v1, v2),
+            min(v2, v3),
+            v3,
+        ]
+        _wf_delta_bases = [0.0, min(v0, v1), min(v1, v2), min(v2, v3), 0.0]
+        _wf_delta_heights = [0.0, abs(step_vo2), abs(step_vla), abs(step_fat), 0.0]
+        _wf_delta_colors = [
+            "rgba(0,0,0,0)",
+            "#CDB663" if step_vo2 >= 0 else "#636362",
+            "#CDB663" if step_vla >= 0 else "#636362",
+            "#CDB663" if step_fat >= 0 else "#636362",
+            "rgba(0,0,0,0)",
+        ]
+        _wf_top_vals = [v0, max(v0, v1), max(v1, v2), max(v2, v3), v3]
+        _wf_texts = [
+            _fmt_total(v0),
+            _fmt_delta(step_vo2, v0, v1),
+            _fmt_delta(step_vla, v1, v2),
+            _fmt_delta(step_fat, v2, v3),
+            f"<b>{_fmt_total(v3)}</b><br>(Gesamt: {_fmt_delta(total_gain, v0, v3)})",
+        ]
+
+        fig_wf = go.Figure()
+        # Unterbau: alle Balken in Türkis (#2CB7C1) bis zum jeweiligen Basisniveau
+        fig_wf.add_trace(go.Bar(
+            x=_wf_x,
+            y=_wf_base_heights,
+            marker=dict(
+                color="#2CB7C1",
+                line=dict(color=["#000000", "#2CB7C1", "#2CB7C1", "#2CB7C1", "#000000"], width=[2.0, 1.0, 1.0, 1.0, 2.0]),
+            ),
             hoverinfo="x+text",
-            connector={"line": {"color": "#636362", "width": 1.5, "dash": "dot"}},
-            # Potenziale in Gold (#CDB663), ANS (Ist & Potenzial) in Blau/Türkis (#2CB7C1)
-            increasing={"marker": {"color": "#CDB663", "line": {"color": "#CDB663", "width": 1.5}}},
-            decreasing={"marker": {"color": "#636362", "line": {"color": "#000000", "width": 1.5}}},
-            totals={"marker": {"color": "#2CB7C1", "line": {"color": "#000000", "width": 2.0}}},
+            hovertext=_wf_texts,
+            showlegend=False,
+        ))
+        # Oberbau: Potenzial-Zuwachs in Gold (#CDB663) oben auf den türkisen Balken
+        fig_wf.add_trace(go.Bar(
+            x=_wf_x,
+            y=_wf_delta_heights,
+            base=_wf_delta_bases,
+            marker=dict(
+                color=_wf_delta_colors,
+                line=dict(color=_wf_delta_colors, width=1.2),
+            ),
+            hoverinfo="x+text",
+            hovertext=_wf_texts,
+            showlegend=False,
         ))
 
         min_v = min(v0, v1, v2, v3)
         max_v = max(v0, v1, v2, v3)
         span_v = max(abs(max_v - min_v), max_v * 0.12, 0.15)
         y_lo = max(0.0, min_v - span_v * 1.4)
-        y_hi = max_v + span_v * 1.15
+        y_hi = max_v + span_v * 1.25
+
+        # Gestrichelte Verbindungslinien zwischen den Stufen + Werte direkt über jedem Balken
+        _wf_shapes = []
+        _conn_levels = [v0, v1, v2, v3]
+        for _ci, _clvl in enumerate(_conn_levels):
+            _wf_shapes.append(dict(
+                type="line",
+                xref="x", yref="y",
+                x0=_ci + 0.35, x1=_ci + 0.65,
+                y0=_clvl, y1=_clvl,
+                line=dict(color="#636362", width=1.5, dash="dot"),
+            ))
+        for _xi, (_x_lbl, _top_y, _txt_lbl) in enumerate(zip(_wf_x, _wf_top_vals, _wf_texts)):
+            fig_wf.add_annotation(
+                x=_x_lbl,
+                y=_top_y,
+                text=_txt_lbl,
+                showarrow=False,
+                yshift=14 if "<br>" in _txt_lbl else 10,
+                font=dict(size=11.5, color="#000000", family="Sora"),
+            )
 
         fig_wf.update_layout(
+            barmode="overlay",
+            shapes=_wf_shapes,
             yaxis=dict(
                 title=y_title,
                 range=[y_lo, y_hi],
@@ -2404,66 +2634,106 @@ def render_ans_coaching_diagrams(
 
     # =========================================================================
     # DIAGRAMM 2 (RECHTS): SPINNENDIAGRAMM
-    # Beim Laufen: 4 Variablen (VO2max, VLamax, ANS, Fettanteil - ohne Trennung ANS abs/rel)
-    # Beim Radfahren: 5 Variablen (VO2max, VLamax, ANS abs. (Watt), ANS rel. (W/kg), Fettanteil)
+    # Beim Laufen: 6 Variablen (VO2max, VLamax, ANS, Laufökonomie, Fatmax, Fettanteil)
+    # Beim Radfahren: 6 Variablen (VO2max, VLamax, ANS abs., ANS rel., Fatmax, Fettanteil)
     # =========================================================================
     with col_radar:
-        st.markdown("#### Spinnendiagramm")
-        fig_pent, ax_p = plt.subplots(figsize=(5.0, 4.8), dpi=250)
+        _c_rad_h, _c_rad_chk = st.columns([1.0, 1.1])
+        with _c_rad_h:
+            st.markdown("#### Spinnendiagramm")
+        with _c_rad_chk:
+            show_radar_pot = st.checkbox(
+                "Coaching-Potenzial einblenden",
+                value=False,
+                key=f"{key_prefix}_{'pres' if is_presentation else 'work'}_show_radar_pot",
+            )
+        fig_pent, ax_p = plt.subplots(figsize=(5.2, 4.9), dpi=250)
         ax_p.set_aspect("equal")
 
+        angles_deg = [90.0, 150.0, 210.0, 270.0, 330.0, 30.0]
+        angles_rad = [np.deg2rad(a) for a in angles_deg]
+        angles_closed = angles_rad + [angles_rad[0]]
+
         if mode == "running":
-            angles_deg = [90.0, 180.0, 270.0, 0.0]
-            angles_rad = [np.deg2rad(a) for a in angles_deg]
-            angles_closed = angles_rad + [angles_rad[0]]
+            _fm_i = float(fatmax_ist) if fatmax_ist > 0 else float(ans_rel_0 * 0.78)
+            _fm_p = float(fatmax_pot) if fatmax_pot > 0 else float(ans_rel_pot * 0.78)
+            _lo_i = float(lo_ist) if lo_ist > 0 else 225.0
+            _lo_p = float(lo_pot) if lo_pot > 0 else _lo_i
             s_ist_ord = [
                 _norm_score(rel_vo2max_ist, "VO2max"),
                 _norm_score(vlamax_ist,     "VLamax"),
                 _norm_score(ans_rel_0,      "ANS"),
+                _norm_score(_lo_i,          "Laufökonomie"),
+                _norm_score(_fm_i,          "Fatmax"),
                 _norm_score(bf_ist,         "Fettanteil"),
             ]
             s_pot_ord = [
                 _norm_score(rel_vo2max_pot, "VO2max"),
                 _norm_score(vlamax_pot,     "VLamax"),
                 _norm_score(ans_rel_pot,    "ANS"),
+                _norm_score(_lo_p,          "Laufökonomie"),
+                _norm_score(_fm_p,          "Fatmax"),
                 _norm_score(bf_pot,         "Fettanteil"),
             ]
             s_ist_ord.append(s_ist_ord[0])
             s_pot_ord.append(s_pot_ord[0])
-            labels_pent = [
-                f"VO2max\n[{rel_vo2max_ist:.1f} ➔ {rel_vo2max_pot:.1f}]",
-                f"VLamax\n[{vlamax_ist:.2f} ➔ {vlamax_pot:.2f}]",
-                f"ANS\n[{format_pace_mmss(ans_rel_0)} ➔ {format_pace_mmss(ans_rel_pot)}/km]",
-                f"Fettanteil\n[{bf_ist:.1f}% ➔ {bf_pot:.1f}%]",
-            ]
+            if show_radar_pot:
+                labels_pent = [
+                    f"VO2max\n[{rel_vo2max_ist:.1f} ➔ {rel_vo2max_pot:.1f}]",
+                    f"VLamax\n[{vlamax_ist:.2f} ➔ {vlamax_pot:.2f}]",
+                    f"ANS\n[{format_pace_mmss(ans_rel_0)} ➔ {format_pace_mmss(ans_rel_pot)}/km]",
+                    f"Laufökonomie\n[{_lo_i:.0f} ➔ {_lo_p:.0f}]" if lo_ist > 0 else "Laufökonomie\n[-]",
+                    f"Fatmax\n[{format_pace_mmss(_fm_i)} ➔ {format_pace_mmss(_fm_p)}/km]",
+                    f"Fettanteil\n[{bf_ist:.1f}% ➔ {bf_pot:.1f}%]",
+                ]
+            else:
+                labels_pent = [
+                    f"VO2max\n[{rel_vo2max_ist:.1f}]",
+                    f"VLamax\n[{vlamax_ist:.2f}]",
+                    f"ANS\n[{format_pace_mmss(ans_rel_0)}/km]",
+                    f"Laufökonomie\n[{_lo_i:.0f}]" if lo_ist > 0 else "Laufökonomie\n[-]",
+                    f"Fatmax\n[{format_pace_mmss(_fm_i)}/km]",
+                    f"Fettanteil\n[{bf_ist:.1f}%]",
+                ]
         else:
-            angles_deg = [90.0, 162.0, 234.0, 306.0, 18.0]
-            order_idx = [0, 1, 3, 4, 2]
-            angles_rad = [np.deg2rad(a) for a in angles_deg]
-            angles_closed = angles_rad + [angles_rad[0]]
-            scores_ist = [
+            _fm_rad_i = float(fatmax_ist) if fatmax_ist > 0 else float(ans_rel_0 * 0.70)
+            _fm_rad_p = float(fatmax_pot) if fatmax_pot > 0 else float(ans_rel_pot * 0.70)
+            s_ist_ord = [
                 _norm_score(rel_vo2max_ist, "VO2max"),
                 _norm_score(vlamax_ist,     "VLamax"),
-                _norm_score(bf_ist,         "Fettanteil"),
                 _norm_score(ans_abs_0,      "ANS_abs"),
                 _norm_score(ans_rel_0,      "ANS_rel"),
+                _norm_score(_fm_rad_i,      "Fatmax"),
+                _norm_score(bf_ist,         "Fettanteil"),
             ]
-            scores_pot = [
+            s_pot_ord = [
                 _norm_score(rel_vo2max_pot, "VO2max"),
                 _norm_score(vlamax_pot,     "VLamax"),
-                _norm_score(bf_pot,         "Fettanteil"),
                 _norm_score(ans_abs_pot,    "ANS_abs"),
                 _norm_score(ans_rel_pot,    "ANS_rel"),
+                _norm_score(_fm_rad_p,      "Fatmax"),
+                _norm_score(bf_pot,         "Fettanteil"),
             ]
-            s_ist_ord = [scores_ist[i] for i in order_idx] + [scores_ist[order_idx[0]]]
-            s_pot_ord = [scores_pot[i] for i in order_idx] + [scores_pot[order_idx[0]]]
-            labels_pent = [
-                f"VO2max\n[{rel_vo2max_ist:.1f} ➔ {rel_vo2max_pot:.1f}]",
-                f"VLamax\n[{vlamax_ist:.2f} ➔ {vlamax_pot:.2f}]",
-                f"ANS abs.\n[{fmt_ans_abs_ist} ➔ {fmt_ans_abs_pot}]",
-                f"ANS rel.\n[{fmt_ans_rel_ist} ➔ {fmt_ans_rel_pot}]",
-                f"Fettanteil\n[{bf_ist:.1f}% ➔ {bf_pot:.1f}%]",
-            ]
+            s_ist_ord.append(s_ist_ord[0])
+            s_pot_ord.append(s_pot_ord[0])
+            if show_radar_pot:
+                labels_pent = [
+                    f"VO2max\n[{rel_vo2max_ist:.1f} ➔ {rel_vo2max_pot:.1f}]",
+                    f"VLamax\n[{vlamax_ist:.2f} ➔ {vlamax_pot:.2f}]",
+                    f"ANS abs.\n[{fmt_ans_abs_ist} ➔ {fmt_ans_abs_pot}]",
+                    f"ANS rel.\n[{fmt_ans_rel_ist} ➔ {fmt_ans_rel_pot}]",
+                    f"Fatmax\n[{_fm_rad_i:.2f} ➔ {_fm_rad_p:.2f} W/kg]",
+                    f"Fettanteil\n[{bf_ist:.1f}% ➔ {bf_pot:.1f}%]",
+                ]
+            else:
+                labels_pent = [
+                    f"VO2max\n[{rel_vo2max_ist:.1f}]",
+                    f"VLamax\n[{vlamax_ist:.2f}]",
+                    f"ANS abs.\n[{fmt_ans_abs_ist}]",
+                    f"ANS rel.\n[{fmt_ans_rel_ist}]",
+                    f"Fatmax\n[{_fm_rad_i:.2f} W/kg]",
+                    f"Fettanteil\n[{bf_ist:.1f}%]",
+                ]
 
         for r_ring, col_ring, z_r in [
             (100, "#CDB663", 1),
@@ -2479,7 +2749,7 @@ def render_ans_coaching_diagrams(
             ax_p.plot(
                 [r_ring_line * np.cos(t) for t in angles_closed],
                 [r_ring_line * np.sin(t) for t in angles_closed],
-                color="#9E9898" if r_ring_line == 35 else "#9E9898",
+                color="#9E9898",
                 linewidth=0.6,
                 zorder=5,
             )
@@ -2494,10 +2764,11 @@ def render_ans_coaching_diagrams(
         ax_p.plot(x_i, y_i, color="#000000", linewidth=2.6, zorder=6)
         ax_p.fill(x_i, y_i, color="#000000", alpha=0.10, zorder=5)
 
-        # Potenzial-Polygon in Grau gestrichelt
-        x_p = [r * np.cos(t) for r, t in zip(s_pot_ord, angles_closed)]
-        y_p = [r * np.sin(t) for r, t in zip(s_pot_ord, angles_closed)]
-        ax_p.plot(x_p, y_p, color="#636362", linewidth=2.4, linestyle=(0, (4, 2)), zorder=7)
+        # Coaching-Potenzial-Polygon optional in Türkis (#2CB7C1) gestrichelt
+        if show_radar_pot:
+            x_p = [r * np.cos(t) for r, t in zip(s_pot_ord, angles_closed)]
+            y_p = [r * np.sin(t) for r, t in zip(s_pot_ord, angles_closed)]
+            ax_p.plot(x_p, y_p, color="#2CB7C1", linewidth=2.4, linestyle=(0, (4, 2)), zorder=7)
 
         for lbl, t in zip(labels_pent, angles_rad):
             r_lbl = 113.0
@@ -2505,7 +2776,7 @@ def render_ans_coaching_diagrams(
             ha = "center" if abs(np.cos(t)) < 0.25 else ("left" if np.cos(t) > 0 else "right")
             va = "bottom" if np.sin(t) > 0.3 else ("top" if np.sin(t) < -0.3 else "center")
             ax_p.text(
-                lx, ly, lbl, size=7.2, fontweight="bold", color="#000000", ha=ha, va=va,
+                lx, ly, lbl, size=7.0, fontweight="bold", color="#000000", ha=ha, va=va,
                 zorder=10
             )
 
@@ -2515,9 +2786,14 @@ def render_ans_coaching_diagrams(
             Patch(facecolor="#2CB7C1", label="Gut"),
             Patch(facecolor="#CDB663", label="Sehr gut"),
             Line2D([0], [0], color="#000000", lw=2.5, label="Athlet (Ist)"),
-            Line2D([0], [0], color="#636362", lw=2.2, ls="--", label="Potenzial"),
         ]
-        ax_p.legend(handles=legend_el, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=3, frameon=False, fontsize=6.8)
+        if show_radar_pot:
+            legend_el.append(Line2D([0], [0], color="#2CB7C1", lw=2.2, ls="--", label="Coaching-Potenzial"))
+        _leg_p = ax_p.legend(handles=legend_el, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=3, frameon=False, fontsize=6.6)
+        for _ltxt in _leg_p.get_texts():
+            if _ltxt.get_text() == "Coaching-Potenzial":
+                _ltxt.set_color("#2CB7C1")
+                _ltxt.set_fontweight("bold")
         ax_p.set_xlim(-160, 160)
         ax_p.set_ylim(-140, 140)
         ax_p.axis("off")
@@ -2835,7 +3111,7 @@ def import_diagnostic_json(data: dict):
             ("front_axillary_fold", "Achselfalte vorn"),
             ("tenth_rib", "10. Rippe"),
             ("abdomen", "Bauch (Nabel)"),
-            ("side", "Spina illiaca"),
+            ("side", "Spina iliaca"),
             ("thigh", "Oberschenkel"),
             ("back", "Rücken"),
             ("triceps", "Triceps"),
@@ -2899,10 +3175,10 @@ def import_diagnostic_json(data: dict):
     if isinstance(run_test, dict) and run_test:
         proto = str(run_test.get("protocol") or "").lower()
         if "three" in proto or "3" in proto:
-            proto_label = "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)"
-            v_inc = 0.278
+            proto_label = "Neues Protokoll (3min / +0,3m/s)"
+            v_inc = 0.300
         else:
-            proto_label = "HYCYS Standart (5min / +0,4m/s)"
+            proto_label = "HYCYS Standard (5min / +0,4m/s)"
             v_inc = 0.400
         st.session_state.last_test_type = proto_label
         st.session_state.test_type_lauft_widget = proto_label
@@ -2982,34 +3258,83 @@ def _apply_gdrive_test_package(test_pkg: dict):
 
     forced_sport = test_pkg.get("forced_sportart")
 
+    # Aktuelle Dateiliste für diesen Nachnamen live aus Drive abrufen, damit neu abgelegte Dateien nicht fehlen
+    matched_files_live = test_pkg.get("matched_files", [])
+    _fld_id = test_pkg.get("folder_id")
+    _sn_live = test_pkg.get("surname")
+    if _fld_id and _sn_live:
+        try:
+            _live_all = []
+            _pt_live = None
+            while True:
+                _res_live = service.files().list(
+                    q=f"'{_fld_id}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false",
+                    fields="nextPageToken, files(id, name, mimeType, modifiedTime, size)",
+                    orderBy="modifiedTime desc",
+                    pageSize=1000,
+                    pageToken=_pt_live,
+                    includeItemsFromAllDrives=True,
+                    supportsAllDrives=True,
+                ).execute()
+                _live_all.extend(_res_live.get("files", []))
+                _pt_live = _res_live.get("nextPageToken")
+                if not _pt_live:
+                    break
+            matched_files_live = [
+                f for f in _live_all
+                if not f["name"].lower().endswith(".json") and _match_surname_in_filename(_sn_live, f["name"])
+            ]
+        except Exception:
+            pass
+
     json_fname = (test_pkg.get("json_file") or {}).get("name")
+    st.session_state["active_diag_json_name"] = json_fname or "JSON"
     loaded_labels = [f"JSON: {json_fname}" if json_fname else "JSON"]
     spiro_candidates = []
-    for mf in test_pkg.get("matched_files", []):
+    for mf in matched_files_live:
         fname = mf["name"]
+        mtype = mf.get("mimeType")
         ext = os.path.splitext(fname)[1].lower()
+        is_gsheet = (mtype == "application/vnd.google-apps.spreadsheet")
         if ext == ".srm":
             if forced_sport == "Laufen":
                 continue
-            raw_bytes = _download_gdrive_file_bytes(service, mf["id"])
+            raw_bytes = _download_gdrive_file_bytes(service, mf["id"], mtype)
             st.session_state["cached_rad_sprint_file"] = _DriveFileObj(raw_bytes, fname)
             loaded_labels.append(f"Sprint: {fname}")
         elif ext == ".fit":
             if forced_sport == "Laufen":
                 continue
-            raw_bytes = _download_gdrive_file_bytes(service, mf["id"])
+            raw_bytes = _download_gdrive_file_bytes(service, mf["id"], mtype)
             st.session_state["cached_rad_fit_file"] = _DriveFileObj(raw_bytes, fname)
             loaded_labels.append(f"FIT: {fname}")
-        elif ext in (".xlsx", ".csv"):
-            raw_bytes = _download_gdrive_file_bytes(service, mf["id"])
-            f_obj = _DriveFileObj(raw_bytes, fname)
-            disc = _detect_spiro_discipline_from_bytes(raw_bytes, fname)
-            spiro_candidates.append((f_obj, fname, disc))
+        elif ext in (".xlsx", ".xls", ".csv") or is_gsheet:
+            raw_bytes = _download_gdrive_file_bytes(service, mf["id"], mtype)
+            eff_name = fname if not is_gsheet or ext in (".xlsx", ".xls", ".csv") else f"{fname}.xlsx"
+            f_obj = _DriveFileObj(raw_bytes, eff_name)
+            disc = _detect_spiro_discipline_from_bytes(raw_bytes, eff_name)
+            spiro_candidates.append((f_obj, eff_name, disc))
 
     # Spirodateien auf Radsport & Laufen (inkl. Stufe/Rampe getrennt) verteilen
     rad_spiros = [c for c in spiro_candidates if c[2] == "rad"]
     lauf_spiros = [c for c in spiro_candidates if c[2] == "lauf"]
     unk_spiros = [c for c in spiro_candidates if c[2] == "unknown"]
+
+    import re as _re_sp
+    def _has_kw_token(fn_str, kws):
+        fn_t = _normalize_name_token(os.path.splitext(fn_str)[0])
+        tokens = set(_re_sp.split(r"[^a-z0-9]+", fn_t))
+        return any(k in tokens for k in kws)
+
+    # Wenn explizit "Laufen" gewählt ist, nur Dateien mit eindeutigem Rad-Token im Dateinamen ausschließen
+    if forced_sport == "Laufen":
+        lauf_spiros = [c for c in spiro_candidates if not _has_kw_token(c[1], ("rad", "bike", "cycling", "ergo"))]
+        rad_spiros = []
+        unk_spiros = []
+    elif forced_sport == "Radsport":
+        rad_spiros = [c for c in spiro_candidates if not _has_kw_token(c[1], ("lauf", "laufen", "run", "running", "treadmill", "laufband", "stufe", "stufentest"))]
+        lauf_spiros = []
+        unk_spiros = []
 
     appt = jdata.get("appointment") or {}
     booked = appt.get("booked_diagnostics") or []
@@ -3033,9 +3358,14 @@ def _apply_gdrive_test_package(test_pkg: dict):
     if forced_sport != "Radsport" and lauf_spiros:
         ramp_list = [c for c in lauf_spiros if any(k in _normalize_name_token(c[1]) for k in ("rampe", "ramp", "vo2"))]
         stage_list = [c for c in lauf_spiros if c not in ramp_list]
-        if len(lauf_spiros) >= 2 and ramp_list:
-            main_lauf = stage_list[0] if stage_list else lauf_spiros[0]
-            ramp_lauf = ramp_list[0]
+        if len(lauf_spiros) >= 2:
+            if ramp_list:
+                ramp_lauf = ramp_list[0]
+                main_lauf = stage_list[0] if stage_list else [c for c in lauf_spiros if c != ramp_lauf][0]
+            else:
+                explicit_stage = [c for c in lauf_spiros if any(k in _normalize_name_token(c[1]) for k in ("stufe", "stage"))]
+                main_lauf = explicit_stage[0] if explicit_stage else lauf_spiros[0]
+                ramp_lauf = [c for c in lauf_spiros if c != main_lauf][0]
             st.session_state["cached_lauf_spiro_file"] = main_lauf[0]
             st.session_state["cached_lauf_ramp_file"] = ramp_lauf[0]
             st.session_state["separate_ramp_checkbox"] = True
@@ -3063,8 +3393,8 @@ _cur_coach_drive = st.session_state.get("logged_in_coach", st.session_state.get(
 _coach_loc_drive = COACH_LOCATION_MAP.get(str(_cur_coach_drive or "").strip())
 if _coach_loc_drive:
     _cache_key_drive = f"gdrive_inbox_cache_{_coach_loc_drive}"
-    with st.sidebar.expander(f"📂 Google Drive Rohdaten ({_coach_loc_drive})", expanded=False):
-        if st.button("🔄 Drive-Ordner laden / aktualisieren", key="btn_refresh_gdrive_inbox", use_container_width=True):
+    with st.sidebar.expander(f"Google Drive Rohdaten ({_coach_loc_drive})", expanded=False):
+        if st.button("Drive-Ordner laden / aktualisieren", key="btn_refresh_gdrive_inbox", use_container_width=True):
             with st.spinner(f"Lade Rohdaten aus {_coach_loc_drive}..."):
                 _loc_res, _tests_res, _err_res = _scan_gdrive_inbox_for_coach(_cur_coach_drive)
                 st.session_state[_cache_key_drive] = (_tests_res, _err_res)
@@ -3146,7 +3476,7 @@ if _coach_loc_drive:
 _manual_upload_exp = st.sidebar.expander("Diagnostik Daten Manuell hochladen", expanded=False)
 with _manual_upload_exp:
     uploaded_diag_json = st.file_uploader(
-        "Diagnostik-Daten hochladen (.json)",
+        "Allgemeine Diagnostik-Daten hochladen (.json)",
         type=["json"],
         key="hycys_diag_json_uploader",
         help="Lädt Basisdaten, Körperfettwerte (10-Falten), Sprint-Laktatwerte und Lauf-Stufentest automatisch in die App.",
@@ -3159,19 +3489,37 @@ with _manual_upload_exp:
         if st.session_state.get("last_imported_diag_json_hash") != _json_hash:
             try:
                 _parsed_diag = _json.loads(_raw_json_bytes.decode("utf-8"))
-                _ok_imp, _msg_imp = import_diagnostic_json(_parsed_diag)
+                if isinstance(_parsed_diag, dict) and _parsed_diag.get("__format__") == "hycys-session-backup":
+                    _ok_imp, _msg_imp = import_hycys_backup_bytes(_raw_json_bytes, uploaded_diag_json.name)
+                else:
+                    _ok_imp, _msg_imp = import_diagnostic_json(_parsed_diag)
                 st.session_state["last_imported_diag_json_hash"] = _json_hash
+                st.session_state["active_diag_json_name"] = uploaded_diag_json.name
                 st.session_state["diag_json_import_msg"] = _msg_imp
                 st.session_state.pop("gdrive_load_summary", None)
                 if _ok_imp:
                     st.rerun()
             except Exception as _e_json:
                 st.error(f"Fehler beim Lesen der JSON-Datei: {_e_json}")
+    _active_json_name = st.session_state.get("active_diag_json_name")
+    if uploaded_diag_json is None and _active_json_name:
+        _c_j_act, _c_j_del = st.columns([0.82, 0.18])
+        _c_j_act.caption(f"✅ JSON-Datei aktiv: `{_active_json_name}`")
+        if _c_j_del.button("🗑️", key="btn_del_diag_json", help="Aktive JSON-Datei entfernen"):
+            for _jk in (
+                "active_diag_json_name",
+                "last_imported_diag_json_hash",
+                "diag_json_import_msg",
+                "gdrive_load_summary",
+                "lauftest_locked_from_json",
+            ):
+                st.session_state.pop(_jk, None)
+            st.rerun()
     if st.session_state.get("diag_json_import_msg"):
         st.success(st.session_state["diag_json_import_msg"])
 
 if "df_sf" not in st.session_state:
-    sf_names = ["Wange", "Kinn", "Achselfalte vorn", "10. Rippe", "Bauch (Nabel)", "Spina illiaca", "Oberschenkel", "Rücken", "Triceps", "Wade"]
+    sf_names = ["Wange", "Kinn", "Achselfalte vorn", "10. Rippe", "Bauch (Nabel)", "Spina iliaca", "Oberschenkel", "Rücken", "Triceps", "Wade"]
     st.session_state.df_sf = pd.DataFrame({"Falte": sf_names, "M1": [0.0]*10, "M2": [0.0]*10, "M3": [0.0]*10})
 
 # Sportart selection handled at startup
@@ -3260,11 +3608,6 @@ elif sportart == "Radsport":
                 st.session_state.pop("cached_rad_fit_file", None)
                 st.session_state.pop("last_uploaded_rad_fit", None)
                 st.rerun()
-
-        st.caption(
-            "Original SRM-Ergometer Datei (.srm), Spirodatei (.xlsx, .csv) und VO2max Rampe (.fit) hochladen. "
-            "Power (Watt), Zeit und Trittfrequenz werden automatisch ausgelesen."
-        )
 
     if uploaded_sprint is not None and uploaded_sprint.name != st.session_state.get("last_uploaded_sprint"):
         st.session_state.last_uploaded_sprint = uploaded_sprint.name
@@ -3471,14 +3814,21 @@ elif sportart == "Radsport":
                 df_fit = pd.DataFrame(columns=["timestamp", "Power", "HR"])
 
             if not df_fit.empty:
+                t0_fit = df_fit["timestamp"].iloc[0]
+                df_fit["t_sec"] = (df_fit["timestamp"] - t0_fit).dt.total_seconds().astype(float)
                 df_fit['Power_30s'] = df_fit['Power'].rolling(window=30, center=False).mean()
                 max_p30 = df_fit['Power_30s'].max()
                 if pd.isna(max_p30):
                     max_p30 = 0.0
+                    ppo_t_end = 0.0
+                else:
+                    idx_ppo = df_fit['Power_30s'].idxmax()
+                    ppo_t_end = float(df_fit.loc[idx_ppo, "t_sec"])
                 valid_hrs = df_fit['HR'].dropna().tolist()
                 hf_max = max(valid_hrs) if valid_hrs else 180.0
             else:
                 max_p30 = 0.0
+                ppo_t_end = 0.0
                 hf_max = 180.0
             
             # Only calculate regression once heart rate starts to rise significantly (excluding warmup and lag)
@@ -3486,8 +3836,23 @@ elif sportart == "Radsport":
             reg_df = df_fit[(df_fit['Power'] >= 215) & (~df_fit['HR'].isna())]
             if len(reg_df) >= 2:
                 slope, intercept = np.polyfit(reg_df['Power'], reg_df['HR'], 1)
+                reg_t_start = float(reg_df["t_sec"].min())
+                reg_t_end = float(reg_df["t_sec"].max())
             else:
                 slope, intercept = 0.15, 100.0
+                reg_t_start = None
+                reg_t_end = None
+
+            st.session_state["fit_ramp_df"] = df_fit[["t_sec", "Power", "HR", "Power_30s"]].copy() if not df_fit.empty else pd.DataFrame()
+            st.session_state["fit_ramp_meta"] = {
+                "ppo_t_start": max(0.0, ppo_t_end - 30.0),
+                "ppo_t_end": ppo_t_end,
+                "reg_t_start": reg_t_start,
+                "reg_t_end": reg_t_end,
+                "reg_n": int(len(reg_df)),
+                "reg_p_min": float(reg_df["Power"].min()) if len(reg_df) > 0 else 0.0,
+                "reg_p_max": float(reg_df["Power"].max()) if len(reg_df) > 0 else 0.0,
+            }
                 
             st.session_state.ppo_val = float(int(round(max_p30)))
             st.session_state.hfmax_val = float(int(round(hf_max)))
@@ -3558,7 +3923,7 @@ elif sportart == "Radsport":
 
             st.caption("Körperfettmessung (Parizkova 10-Falten):")
             if "df_sf" not in st.session_state:
-                sf_names = ["Wange", "Kinn", "Achselfalte vorn", "10. Rippe", "Bauch (Nabel)", "Spina illiaca", "Oberschenkel", "Rücken", "Triceps", "Wade"]
+                sf_names = ["Wange", "Kinn", "Achselfalte vorn", "10. Rippe", "Bauch (Nabel)", "Spina iliaca", "Oberschenkel", "Rücken", "Triceps", "Wade"]
                 st.session_state.df_sf = pd.DataFrame({"Falte": sf_names, "M1": [0.0]*10, "M2": [0.0]*10, "M3": [0.0]*10})
             edited_sf = st.data_editor(
                 st.session_state.df_sf,
@@ -4038,7 +4403,7 @@ elif sportart == "Radsport":
         if "rad_view_mode" not in st.session_state:
             st.session_state.rad_view_mode = "🛠️ Diagnostik & Feineinstellung"
 
-        col_vm_r1, col_vm_r2 = st.columns([2.2, 1.0])
+        col_vm_r1, col_vm_r2, col_vm_r3 = st.columns([1.6, 0.85, 1.05])
         with col_vm_r1:
             _rad_ansicht_lbl = "Diagnostik-Ansicht" if st.session_state.rad_view_mode == "🛠️ Diagnostik & Feineinstellung" else "Präsentationsansicht"
             st.markdown(
@@ -4046,13 +4411,21 @@ elif sportart == "Radsport":
                 unsafe_allow_html=True,
             )
         with col_vm_r2:
+            _sb_hidden_rad = st.session_state.get("sidebar_hidden", False)
+            _sb_lbl_rad = "▶️ Sidebar einblenden" if _sb_hidden_rad else "◀️ Sidebar ausblenden"
+            if st.button(_sb_lbl_rad, use_container_width=True, key="btn_toggle_sidebar_rad_top"):
+                st.session_state.sidebar_hidden = not _sb_hidden_rad
+                st.rerun()
+        with col_vm_r3:
             if st.session_state.rad_view_mode == "🛠️ Diagnostik & Feineinstellung":
                 if st.button("🖥️ Zur Präsentationsansicht wechseln", type="primary", use_container_width=True, key="btn_to_pres_rad_top"):
                     st.session_state.rad_view_mode = "🖥️ Präsentations-Modus (Athletengespräch)"
+                    st.session_state.sidebar_hidden = True
                     st.rerun()
             else:
                 if st.button("🛠️ Zurück zur Diagnostik-Ansicht", use_container_width=True, key="btn_to_diag_rad_top"):
                     st.session_state.rad_view_mode = "🛠️ Diagnostik & Feineinstellung"
+                    st.session_state.sidebar_hidden = False
                     st.rerun()
 
         def _solve_ans_rad(vo2_abs_in, vla_in, w_in):
@@ -4119,7 +4492,7 @@ elif sportart == "Radsport":
         # Sprint-Verifizierung direkt unter den Basisdaten & Kennzahlen (in der Diagnostik-Ansicht)
         if not is_rad_pres:
             st.markdown("---")
-            st.subheader("Sprint-Verifizierung & VLamax-Berechnung")
+            st.subheader("VLamax Sprint")
             col_sprint_1, col_sprint_2 = st.columns([2, 1])
 
             with col_sprint_1:
@@ -4141,8 +4514,16 @@ elif sportart == "Radsport":
                         y=sprint_palak,
                         line_dash="dot",
                         line_color="#CDB663",
-                        annotation_text=f"96.5% Pmax ({sprint_palak:.0f} W)",
-                        annotation_position="bottom left"
+                    )
+                    fig_sprint.add_annotation(
+                        x=float(t_bel) / 2.0 if t_bel and float(t_bel) > 0 else 5.0,
+                        y=sprint_palak,
+                        text=f"96,5% Pmax ({sprint_palak:.0f} W)",
+                        showarrow=False,
+                        xanchor="center",
+                        yanchor="middle",
+                        font=dict(size=10.5, color="#000000"),
+                        bgcolor="rgba(255,255,255,0.85)",
                     )
                     fig_sprint.add_vrect(
                         x0=0.0, x1=t_alak,
@@ -4156,7 +4537,7 @@ elif sportart == "Radsport":
                         fillcolor="rgba(205, 182, 99, 0.1)",
                         layer="below", line_width=0,
                         annotation_text="Glykolytisch (t_glyc)",
-                        annotation_position="top right"
+                        annotation_position="top left"
                     )
                     _sp_t_max = float(max(st.session_state.sprint_times))
                     if _sp_t_max > t_bel + 0.05:
@@ -4173,9 +4554,17 @@ elif sportart == "Radsport":
                         line_dash="dash",
                         line_color="#FFB938",
                         line_width=2,
-                        annotation_text=f"Ende Sprint t_bel = {t_bel:.1f} s",
-                        annotation_position="top left",
-                        annotation_font=dict(size=11, color="#FFB938"),
+                    )
+                    fig_sprint.add_annotation(
+                        x=t_bel,
+                        y=0.87,
+                        yref="paper",
+                        text=f"Ende Sprint t_bel = {str(round(t_bel, 1)).replace('.', ',')} s",
+                        showarrow=False,
+                        xanchor="right",
+                        xshift=-4,
+                        font=dict(size=10.5, color="#FFB938"),
+                        bgcolor="rgba(255,255,255,0.75)",
                     )
                     fig_sprint.update_layout(
                         xaxis_title="Zeit (Sekunden)",
@@ -4199,22 +4588,22 @@ elif sportart == "Radsport":
                     else ""
                 )
                 _sprint_box_html = (
-                    '<div style="border: 1px solid #F5F5F7; border-radius: 8px; padding: 15px; background-color: #F5F5F7; color: #000000;">'
-                    '<h4 style="margin-top:0; color: #000000;">Dauer der Phasen</h4>'
-                    '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{_c(f"{t_bel:.1f}")} s</td></tr>'
+                    '<div style="border: 1px solid #F5F5F7; border-radius: 8px; padding: 12px; background-color: #F5F5F7; color: #000000; font-size: 11.5px;">'
+                    '<h4 style="margin-top:0; margin-bottom:6px; font-size: 12.5px; color: #000000;">Dauer der Phasen</h4>'
+                    '<table style="width:100%; border-collapse: collapse; font-size: 11.5px;">'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;"><b>Gesamtdauer (t_bel):</b></td><td style="text-align:right;">{_c(f"{t_bel:.1f}")} s</td></tr>'
                     f'{_plateau_row_html}'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{_c(f"{t_alak:.1f}")} s</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #CDB663;"><td style="padding: 6px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{_c(f"{t_glyc:.1f}")} s</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;"><b>Alaktazide Phase (t_alak):</b></td><td style="text-align:right;">{_c(f"{t_alak:.1f}")} s</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #CDB663;"><td style="padding: 4px 0;"><b>Glykolytische Phase (t_glyc):</b></td><td style="text-align:right;"><b>{_c(f"{t_glyc:.1f}")} s</b></td></tr>'
                     '</table>'
-                    '<h4 style="margin-top: 15px; color: #000000;">Laktat-Differenz</h4>'
-                    '<table style="width:100%; border-collapse: collapse;">'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{_c(f"{avg_rest_lac:.2f}")} mmol/l</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 6px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{_c(f"{max_post_lac:.2f}")} mmol/l</td></tr>'
-                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 6px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{_c(f"{(max_post_lac - avg_rest_lac):.2f}")} mmol/l</b></td></tr>'
+                    '<h4 style="margin-top: 10px; margin-bottom:6px; font-size: 12.5px; color: #000000;">Laktat-Differenz</h4>'
+                    '<table style="width:100%; border-collapse: collapse; font-size: 11.5px;">'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;">Ruhelaktat (Mittelwert):</td><td style="text-align:right;">{_c(f"{avg_rest_lac:.2f}")} mmol/l</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;">Peak-Laktat (post-sprint):</td><td style="text-align:right;">{_c(f"{max_post_lac:.2f}")} mmol/l</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 4px 0;"><b>Laktat-Anstieg (&Delta;La):</b></td><td style="text-align:right;"><b>{_c(f"{(max_post_lac - avg_rest_lac):.2f}")} mmol/l</b></td></tr>'
                     '</table>'
-                    '<h4 style="margin-top:15px; margin-bottom:5px; color: #000000;">VLamax Berechnung</h4>'
-                    '<div style="font-family: Sora, sans-serif; font-size:13px; background-color:#FFFFFF; padding:10px; border-radius:4px; border: 1px solid #F5F5F7; text-align:center; color: #000000;">'
+                    '<h4 style="margin-top:10px; margin-bottom:4px; font-size: 12.5px; color: #000000;">VLamax Berechnung</h4>'
+                    '<div style="font-family: Sora, sans-serif; font-size:11.5px; background-color:#FFFFFF; padding:8px; border-radius:4px; border: 1px solid #F5F5F7; text-align:center; color: #000000;">'
                     'VLamax = &Delta;La / t_glyc <br>'
                     f'VLamax = {_c(f"{max_post_lac - avg_rest_lac:.2f}")} / {_c(f"{t_glyc:.1f}")} <br>'
                     f'<b>VLamax = {_c(f"{vlamax:.3f}")} mmol/l/s</b>'
@@ -4222,6 +4611,190 @@ elif sportart == "Radsport":
                     '</div>'
                 )
                 st.markdown(_sprint_box_html, unsafe_allow_html=True)
+
+            # Rampen-Verifizierung direkt unter dem Sprint-Verlauf (nur in der Diagnostik-Ansicht)
+            st.markdown("---")
+            st.subheader("VO2max Rampe")
+            _fit_df_plot = st.session_state.get("fit_ramp_df")
+            _fit_meta_plot = st.session_state.get("fit_ramp_meta") or {}
+
+            # Falls .fit vorhanden, aber fit_ramp_df noch nicht im State (z. B. aus altem Snapshot), on-demand parsen
+            if (_fit_df_plot is None or (isinstance(_fit_df_plot, pd.DataFrame) and _fit_df_plot.empty)) and uploaded_fit is not None:
+                try:
+                    import fitparse as _fp_on_dem
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=".fit") as _tmp_od:
+                        _tmp_od.write(uploaded_fit.getvalue())
+                        _tmp_od_path = _tmp_od.name
+                    try:
+                        _ff_od = _fp_on_dem.FitFile(_tmp_od_path)
+                        _rec_od = []
+                        for _r_od in _ff_od.get_messages("record"):
+                            _v_od = _r_od.get_values()
+                            if _v_od.get("timestamp") is not None:
+                                _rec_od.append({
+                                    "timestamp": _v_od.get("timestamp"),
+                                    "Power": float(_v_od.get("power")) if _v_od.get("power") is not None else 0.0,
+                                    "HR": float(_v_od.get("heart_rate")) if _v_od.get("heart_rate") is not None else np.nan,
+                                })
+                        if _rec_od:
+                            _df_od = pd.DataFrame(_rec_od).sort_values("timestamp").drop_duplicates(subset=["timestamp"], keep="last")
+                            _df_od = _df_od.set_index("timestamp").resample("1s").ffill().reset_index()
+                            _df_od["t_sec"] = (_df_od["timestamp"] - _df_od["timestamp"].iloc[0]).dt.total_seconds().astype(float)
+                            _df_od["Power_30s"] = _df_od["Power"].rolling(window=30, center=False).mean()
+                            _ppo_od_end = float(_df_od.loc[_df_od["Power_30s"].idxmax(), "t_sec"]) if not _df_od["Power_30s"].isna().all() else 0.0
+                            _reg_od = _df_od[(_df_od["Power"] >= 215) & (~_df_od["HR"].isna())]
+                            _fit_df_plot = _df_od[["t_sec", "Power", "HR", "Power_30s"]].copy()
+                            _fit_meta_plot = {
+                                "ppo_t_start": max(0.0, _ppo_od_end - 30.0),
+                                "ppo_t_end": _ppo_od_end,
+                                "reg_t_start": float(_reg_od["t_sec"].min()) if len(_reg_od) >= 2 else None,
+                                "reg_t_end": float(_reg_od["t_sec"].max()) if len(_reg_od) >= 2 else None,
+                                "reg_n": int(len(_reg_od)),
+                                "reg_p_min": float(_reg_od["Power"].min()) if len(_reg_od) > 0 else 0.0,
+                                "reg_p_max": float(_reg_od["Power"].max()) if len(_reg_od) > 0 else 0.0,
+                            }
+                            st.session_state["fit_ramp_df"] = _fit_df_plot
+                            st.session_state["fit_ramp_meta"] = _fit_meta_plot
+                    finally:
+                        if os.path.exists(_tmp_od_path):
+                            os.unlink(_tmp_od_path)
+                except Exception:
+                    pass
+
+            col_ramp_1, col_ramp_2 = st.columns([2, 1])
+            with col_ramp_1:
+                if isinstance(_fit_df_plot, pd.DataFrame) and not _fit_df_plot.empty:
+                    # Nach dem Leistungs-Peak abschneiden, sobald Leistung und HF gleichzeitig >= 3 Messpunkte auf 0 fallen
+                    _p_arr = _fit_df_plot["Power"].fillna(0).values
+                    _hr_arr = _fit_df_plot["HR"].values
+                    if len(_p_arr) > 5:
+                        _peak_idx = int(np.argmax(_p_arr))
+                        _zero_run = 0
+                        _cut_idx = None
+                        for _idx_z in range(_peak_idx + 1, len(_p_arr)):
+                            _p_is_zero = (_p_arr[_idx_z] <= 1.0)
+                            _hr_is_zero = (np.isnan(_hr_arr[_idx_z]) or _hr_arr[_idx_z] <= 1.0)
+                            if _p_is_zero and _hr_is_zero:
+                                _zero_run += 1
+                                if _zero_run >= 3:
+                                    _cut_idx = _idx_z - 2
+                                    break
+                            else:
+                                _zero_run = 0
+                        if _cut_idx is not None and _cut_idx > _peak_idx:
+                            _fit_df_plot = _fit_df_plot.iloc[:_cut_idx].copy()
+
+                    fig_ramp = go.Figure()
+                    _t_mins = _fit_df_plot["t_sec"].values / 60.0
+                    _t_mmss = [f"{int(ts // 60):02d}:{int(ts % 60):02d}" for ts in _fit_df_plot["t_sec"].values]
+                    fig_ramp.add_trace(go.Scatter(
+                        x=_t_mins,
+                        y=_fit_df_plot["Power"],
+                        mode="lines",
+                        line=dict(color="#2CB7C1", width=2.2),
+                        name="Leistung (Watt)",
+                        customdata=_t_mmss,
+                        hovertemplate="Zeit: %{customdata} min<br>Leistung: <b>%{y:.0f} W</b><extra></extra>",
+                    ))
+                    fig_ramp.add_trace(go.Scatter(
+                        x=_t_mins,
+                        y=_fit_df_plot["HR"],
+                        mode="lines",
+                        line=dict(color="#D62728", width=2.2),
+                        name="Herzfrequenz (bpm)",
+                        yaxis="y2",
+                        customdata=_t_mmss,
+                        hovertemplate="Zeit: %{customdata} min<br>HF: <b>%{y:.0f} bpm</b><extra></extra>",
+                    ))
+
+                    _t_max_ramp_min = float(_t_mins[-1]) if len(_t_mins) > 0 else 0.0
+                    _reg_ts = _fit_meta_plot.get("reg_t_start")
+                    _reg_te = _fit_meta_plot.get("reg_t_end")
+                    if _reg_ts is not None and _reg_te is not None and _reg_te > _reg_ts:
+                        _reg_te_c = min(_reg_te / 60.0, _t_max_ramp_min) if _t_max_ramp_min > 0 else _reg_te / 60.0
+                        if _reg_te_c > _reg_ts / 60.0:
+                            fig_ramp.add_vrect(
+                                x0=_reg_ts / 60.0,
+                                x1=_reg_te_c,
+                                fillcolor="rgba(44, 183, 193, 0.12)",
+                                layer="below",
+                                line_width=0,
+                                annotation_text="HF-Regression (ab 215 W)",
+                                annotation_position="top left",
+                                annotation_font=dict(size=10, color="#2CB7C1"),
+                            )
+
+                    _ppo_ts = _fit_meta_plot.get("ppo_t_start", 0.0)
+                    _ppo_te = _fit_meta_plot.get("ppo_t_end", 0.0)
+                    if _ppo_te > _ppo_ts:
+                        fig_ramp.add_vrect(
+                            x0=_ppo_ts / 60.0,
+                            x1=_ppo_te / 60.0,
+                            fillcolor="rgba(205, 182, 99, 0.28)",
+                            layer="below",
+                            line_width=1.2,
+                            line_color="#CDB663",
+                        )
+                        fig_ramp.add_annotation(
+                            x=((_ppo_ts + _ppo_te) / 2.0) / 60.0,
+                            y=0.87,
+                            yref="paper",
+                            text=f"30s PPO ({int(round(ppo_val))} W)",
+                            showarrow=False,
+                            xanchor="right",
+                            font=dict(size=10, color="#000000"),
+                            bgcolor="rgba(255,255,255,0.75)",
+                        )
+
+                    fig_ramp.update_layout(
+                        xaxis_title="Zeit (Minuten)",
+                        yaxis=dict(title=dict(text="Leistung (Watt)", font=dict(color="#2CB7C1")), gridcolor="#FFFFFF"),
+                        yaxis2=dict(
+                            title=dict(text="Herzfrequenz (bpm)", font=dict(color="#D62728")),
+                            overlaying="y",
+                            side="right",
+                            showgrid=False,
+                        ),
+                        height=420,
+                        margin=dict(l=45, r=45, t=25, b=40),
+                        plot_bgcolor="#F5F5F7",
+                        legend=dict(orientation="h", x=0.01, y=1.08, bgcolor="rgba(255,255,255,0.7)"),
+                    )
+                    st.plotly_chart(fig_ramp, use_container_width=True)
+                else:
+                    st.info("ℹ️ Keine .fit-Rampendatei hochgeladen. Bitte .fit-Datei laden, um den HF- und Leistungsverlauf anzuzeigen.")
+
+            with col_ramp_2:
+                _c_r = lambda s: str(s).replace(".", ",")
+                _ppo_ts_s = _fit_meta_plot.get("ppo_t_start", 0.0)
+                _ppo_te_s = _fit_meta_plot.get("ppo_t_end", 0.0)
+                _ppo_win_str = (
+                    f"{int(_ppo_ts_s // 60):02d}:{int(_ppo_ts_s % 60):02d} – {int(_ppo_te_s // 60):02d}:{int(_ppo_te_s % 60):02d}"
+                    if _ppo_te_s > _ppo_ts_s else "-"
+                )
+                _reg_p_min = _fit_meta_plot.get("reg_p_min", 0.0)
+                _reg_p_max = _fit_meta_plot.get("reg_p_max", 0.0)
+                _reg_range_str = (
+                    f"{int(round(_reg_p_min))} – {int(round(_reg_p_max))} W"
+                    if _reg_p_max > _reg_p_min else "≥ 215 W"
+                )
+                _ramp_box_html = (
+                    '<div style="border: 1px solid #F5F5F7; border-radius: 8px; padding: 12px; background-color: #F5F5F7; color: #000000; font-size: 11.5px;">'
+                    '<h4 style="margin-top:0; margin-bottom:6px; font-size: 12.5px; color: #000000;">30s Peak Power (PPO)</h4>'
+                    '<table style="width:100%; border-collapse: collapse; font-size: 11.5px;">'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #CDB663;"><td style="padding: 4px 0;"><b>30s PPO:</b></td><td style="text-align:right;"><b>{int(round(ppo_val))} W</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;">Zeitfenster (30s):</td><td style="text-align:right;">{_ppo_win_str} min</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;">Max. Herzfrequenz:</td><td style="text-align:right;">{int(round(hfmax_val))} bpm</td></tr>'
+                    '</table>'
+                    '<h4 style="margin-top: 10px; margin-bottom:6px; font-size: 12.5px; color: #000000;">HF-Regression</h4>'
+                    '<table style="width:100%; border-collapse: collapse; font-size: 11.5px;">'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7; color: #2CB7C1;"><td style="padding: 4px 0;"><b>Regressionsbereich:</b></td><td style="text-align:right;"><b>{_reg_range_str}</b></td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;">Steigung:</td><td style="text-align:right;">{_c_r(f"{slope_val:.2f}")} bpm/Watt</td></tr>'
+                    f'<tr style="border-bottom: 1px solid #F5F5F7;"><td style="padding: 4px 0;">Nullstelle:</td><td style="text-align:right;">{_c_r(f"{intercept_val:.1f}")} bpm</td></tr>'
+                    '</table>'
+                    '</div>'
+                )
+                st.markdown(_ramp_box_html, unsafe_allow_html=True)
 
         # Im Präsentations-Modus steht das interaktive Coaching-Potenzial direkt unter den Kennzahlen im Mittelpunkt
         if is_rad_pres:
@@ -4240,6 +4813,8 @@ elif sportart == "Radsport":
                 default_bf_delta=-1.5,
                 key_prefix="rad",
                 is_presentation=True,
+                fatmax_ist=float(fatmax_rel),
+                fatmax_pot=float(pot_fatmax_rel),
             )
 
         # Fett & Kohlenhydrat Stoffwechsel (links, 2/3 Größe) + KH-Match (rechts daneben) – einheitlich wie beim Laufen
@@ -4307,12 +4882,18 @@ elif sportart == "Radsport":
         col_rad_chart_u, col_rad_khm_u = st.columns([1.95, 1.05])
         with col_rad_chart_u:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>Fett & Kohlenhydrat Stoffwechsel</h3>", unsafe_allow_html=True)
-            show_v2_galibier_rad = st.checkbox(
-                "AI Diagnostics einblenden",
+            show_mader_rad = st.checkbox(
+                "Berechnete Werte (Mader) einblenden",
                 value=False,
-                key="show_v2_galibier_rad",
+                key="show_mader_rad",
             )
-            show_v2_km_band_rad = False
+
+        _khm_p_ai = int(galibier_rad["carb_match_power"])
+        _khm_rel_ai = (_khm_p_ai / weight) if weight > 0 else 0.0
+        _khm_hr_ai = int(round(_khm_p_ai * slope_val + intercept_val))
+        _khm_fat_g_ai = float(galibier_rad["carb_match_fat_g"])
+        _khm_kh_g_ai = float(galibier_rad.get("carb_match_kh_g", carb_intake))
+        _khm_ee_ges_ai = float(galibier_rad.get("carb_match_ee_ges", _khm_fat_g_ai * 9.3 + _khm_kh_g_ai * 4.063))
 
         with col_rad_khm_u:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>KH-Match</h3>", unsafe_allow_html=True)
@@ -4327,70 +4908,64 @@ elif sportart == "Radsport":
             )
             st.session_state["kh_match_g_h_rad"] = int(kh_sel_rad_u)
             st.caption(f"Entspricht **{(kh_sel_rad_u / weight):.2f} g/kg KG/h**".replace(".", ","))
-            _khm_rel_str = f"{carb_match_rel:.2f}".replace(".", ",")
-            _khm_fat_str = f"{carb_match_fat_g:.1f}".replace(".", ",")
+            _khm_rel_str = f"{_khm_rel_ai:.2f}".replace(".", ",")
+            _khm_fat_str = f"{_khm_fat_g_ai:.1f}".replace(".", ",")
             st.markdown(
                 f"""
                 <div style="border:1px solid #F5F5F7; border-left:5px solid #CDB663; border-radius:6px; padding:14px 16px; background-color:#FFFFFF; margin-top:6px;">
                     <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase; margin-bottom:10px;">
-                        ⚡ KH-Match bei {int(round(carb_intake))} g KH/h Zufuhr (Version 1 - HYCYS Berechnung (Mader))
+                        ⚡ KH-Match bei {int(round(carb_intake))} g KH/h Zufuhr (AI Diagnostics)
                     </div>
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; text-align:center;">
                         <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
                             <div style="font-size:11px; color:#636362; font-weight:600;">KH-Match Leistung</div>
-                            <div style="font-size:20px; font-weight:800; color:#000000;">{carb_match_power} W</div>
+                            <div style="font-size:20px; font-weight:800; color:#000000;">{_khm_p_ai} W</div>
                             <div style="font-size:11px; color:#636362;">({_khm_rel_str} W/kg)</div>
                         </div>
                         <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
                             <div style="font-size:11px; color:#636362; font-weight:600;">HF @ KH-Match</div>
-                            <div style="font-size:20px; font-weight:800; color:#FFB938;">{carb_match_hr} bpm</div>
+                            <div style="font-size:20px; font-weight:800; color:#FFB938;">{_khm_hr_ai} bpm</div>
                         </div>
                         <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
                             <div style="font-size:11px; color:#636362; font-weight:600;">KH-Verbrauch</div>
-                            <div style="font-size:20px; font-weight:800; color:#CDB663;">{int(round(carb_match_kh_g))} g/h</div>
+                            <div style="font-size:20px; font-weight:800; color:#CDB663;">{int(round(_khm_kh_g_ai))} g/h</div>
                             <div style="font-size:11px; color:#636362;">= Input ({int(round(carb_intake))} g/h)</div>
                         </div>
                         <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
                             <div style="font-size:11px; color:#636362; font-weight:600;">Fett & Gesamtenergie</div>
                             <div style="font-size:17px; font-weight:800; color:#2CB7C1;">{_khm_fat_str} g/h Fett</div>
-                            <div style="font-size:11px; color:#636362;">({int(round(carb_match_ee_ges))} kcal/h gesamt)</div>
+                            <div style="font-size:11px; color:#636362;">({int(round(_khm_ee_ges_ai))} kcal/h gesamt)</div>
                         </div>
                     </div>
                     <div style="margin-top:10px; font-size:13px; color:#000000; line-height:1.45;">
-                        Bei <b>{int(round(carb_intake))} g KH/h</b> kannst du <b>{carb_match_power} W ({_khm_rel_str} W/kg)</b> fahren – dein Kohlenhydratverbrauch ist genauso groß wie dein Input.
+                        Bei <b>{int(round(carb_intake))} g KH/h</b> kannst du <b>{_khm_p_ai} W ({_khm_rel_str} W/kg)</b> fahren – dein Kohlenhydratverbrauch ist genauso groß wie dein Input.
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if show_v2_galibier_rad:
-                _v2_khm_p = int(galibier_rad["carb_match_power"])
-                _v2_khm_rel = f"{(_v2_khm_p / weight if weight > 0 else 0.0):.2f}".replace(".", ",")
-                _v2_khm_hr = int(round(_v2_khm_p * slope_val + intercept_val))
-                _v2_fm_p = int(galibier_rad["fatmax_power"])
-                _v2_mlss_p = int(galibier_rad["mlss_power"])
-                _v2_fat_str = f"{galibier_rad['carb_match_fat_g']:.1f}".replace(".", ",")
+            if show_mader_rad:
+                _m_rel_str = f"{carb_match_rel:.2f}".replace(".", ",")
+                _m_fat_str = f"{carb_match_fat_g:.1f}".replace(".", ",")
                 st.markdown(
                     f"""
                     <div style="border:1px solid #F5F5F7; border-left:5px solid #4497C7; border-radius:6px; padding:10px 14px; background-color:#F5F5F7; margin-top:8px; font-size:12.5px; color:#000000;">
                         <div style="font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#4497C7;">
-                            AI Diagnostics
+                            HYCYS Berechnung (Mader)
                         </div>
                         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; text-align:center;">
                             <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
-                                <div style="font-size:10.5px; color:#636362;">KH-Match (V2)</div>
-                                <div style="font-size:15px; font-weight:800;">{_v2_khm_p} W ({_v2_khm_rel} W/kg)</div>
-                                <div style="font-size:10.5px; color:#FFB938; font-weight:700;">HF: {_v2_khm_hr} bpm | {_v2_fat_str} g/h Fett</div>
+                                <div style="font-size:10.5px; color:#636362;">KH-Match</div>
+                                <div style="font-size:15px; font-weight:800;">{carb_match_power} W ({_m_rel_str} W/kg)</div>
+                                <div style="font-size:10.5px; color:#FFB938; font-weight:700;">HF: {carb_match_hr} bpm | {_m_fat_str} g/h Fett</div>
                             </div>
                             <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
-                                <div style="font-size:10.5px; color:#636362;">Fatmax (V2 vs. V1)</div>
-                                <div style="font-size:15px; font-weight:800; color:#4497C7;">{_v2_fm_p} W</div>
-                                <div style="font-size:10.5px; color:#636362;">V1: {fatmax_power} W</div>
+                                <div style="font-size:10.5px; color:#636362;">Fatmax</div>
+                                <div style="font-size:15px; font-weight:800; color:#4497C7;">{fatmax_power} W</div>
                             </div>
                             <div style="background:#FFFFFF; padding:6px; border-radius:4px; border:1px solid #F5F5F7;">
-                                <div style="font-size:10.5px; color:#636362;">MLSS / ANS (V2 vs. V1)</div>
-                                <div style="font-size:15px; font-weight:800;">{_v2_mlss_p} W</div>
-                                <div style="font-size:10.5px; color:#636362;">V1: {ans_power} W</div>
+                                <div style="font-size:10.5px; color:#636362;">ANS</div>
+                                <div style="font-size:15px; font-weight:800;">{ans_power} W</div>
                             </div>
                         </div>
                     </div>
@@ -4415,6 +4990,14 @@ elif sportart == "Radsport":
                     [f"{int(round(v))}" for v in kh_kcal_r],
                 ])
                 fig_met_u = go.Figure()
+                _v2_rad_hover = np.column_stack([
+                    [f"{v:.1f}".replace(".", ",") for v in galibier_rad["fat_g"]],
+                    [f"{int(round(v))}" for v in galibier_rad["ee_fat"]],
+                    [f"{v:.0f}" for v in galibier_rad["fat_pct"]],
+                    [f"{v:.1f}".replace(".", ",") for v in galibier_rad["kh_g"]],
+                    [f"{int(round(v))}" for v in galibier_rad["kh_kcal"]],
+                    [f"{v:.0f}" for v in galibier_rad["kh_pct"]],
+                ])
                 fig_met_u.add_trace(go.Scatter(
                     x=p_vals_r, y=ee_tot_r,
                     mode='lines',
@@ -4423,81 +5006,49 @@ elif sportart == "Radsport":
                     customdata=custom_rad_hover,
                     hovertemplate=(
                         "<b>Leistung: %{customdata[0]} W (%{customdata[1]} W/kg)</b><br>"
-                        "Gesamtenergie: <b>%{customdata[2]} kcal/h</b><br>"
-                        "Fett (Version 1 - HYCYS Berechnung (Mader)): <b>%{customdata[3]} g/h Fett</b> (%{customdata[4]} kcal/h)<br>"
-                        "KH (Version 1 - HYCYS Berechnung (Mader)): <b>%{customdata[5]} g/h KH</b> (%{customdata[6]} kcal/h)"
-                        "<extra></extra>"
+                        "Gesamtenergie: <b>%{customdata[2]} kcal/h</b><extra></extra>"
                     ),
                     yaxis='y'
                 ))
+                # Default im Radsport: AI Diagnostics
                 fig_met_u.add_trace(go.Scatter(
-                    x=p_vals_r, y=ee_fat_r,
-                    mode='lines',
-                    line=dict(color='#2CB7C1', width=3),
-                    name='Fett: Version 1 - HYCYS Berechnung (Mader) (kcal/h)',
-                    hoverinfo='skip',
-                    yaxis='y'
+                    x=p_vals_r,
+                    y=galibier_rad["ee_fat"],
+                    mode="lines",
+                    line=dict(color="#2CB7C1", width=3),
+                    name="Fett: AI Diagnostics (kcal/h)",
+                    customdata=_v2_rad_hover,
+                    hovertemplate="Fett (AI Diagnostics): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
+                    yaxis="y",
                 ))
                 fig_met_u.add_trace(go.Scatter(
-                    x=p_vals_r, y=kh_g_r,
-                    mode='lines',
-                    line=dict(color='#CDB663', width=3),
-                    name='KH: Version 1 - HYCYS Berechnung (Mader) (g/h)',
-                    hoverinfo='skip',
-                    yaxis='y2'
+                    x=p_vals_r,
+                    y=galibier_rad["kh_g"],
+                    mode="lines",
+                    line=dict(color="#CDB663", width=3),
+                    name="KH: AI Diagnostics (g/h)",
+                    customdata=_v2_rad_hover,
+                    hovertemplate="KH (AI Diagnostics): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
+                    yaxis="y2",
                 ))
 
-                # AI Diagnostics Kurven + optionale Km-Range (0.15 - 0.28)
-                if show_v2_galibier_rad:
-                    if show_v2_km_band_rad:
-                        fig_met_u.add_trace(go.Scatter(
-                            x=np.concatenate([p_vals_r, p_vals_r[::-1]]),
-                            y=np.concatenate([galibier_rad["ee_fat_high"], galibier_rad["ee_fat_low"][::-1]]),
-                            fill="toself",
-                            fillcolor="rgba(68, 151, 199, 0.13)",
-                            line=dict(color="rgba(255,255,255,0)"),
-                            hoverinfo="skip",
-                            name="Fett Spannweite: AI Diagnostics",
-                            yaxis="y",
-                        ))
-                        fig_met_u.add_trace(go.Scatter(
-                            x=np.concatenate([p_vals_r, p_vals_r[::-1]]),
-                            y=np.concatenate([galibier_rad["kh_g_high"], galibier_rad["kh_g_low"][::-1]]),
-                            fill="toself",
-                            fillcolor="rgba(205, 182, 99, 0.13)",
-                            line=dict(color="rgba(255,255,255,0)"),
-                            hoverinfo="skip",
-                            name="KH Spannweite: AI Diagnostics",
-                            yaxis="y2",
-                        ))
-
-                    _v2_rad_hover = np.column_stack([
-                        [f"{v:.1f}".replace(".", ",") for v in galibier_rad["fat_g"]],
-                        [f"{int(round(v))}" for v in galibier_rad["ee_fat"]],
-                        [f"{v:.0f}" for v in galibier_rad["fat_pct"]],
-                        [f"{v:.1f}".replace(".", ",") for v in galibier_rad["kh_g"]],
-                        [f"{int(round(v))}" for v in galibier_rad["kh_kcal"]],
-                        [f"{v:.0f}" for v in galibier_rad["kh_pct"]],
-                    ])
+                # Optional: HYCYS Berechnung (Mader)
+                if show_mader_rad:
                     fig_met_u.add_trace(go.Scatter(
-                        x=p_vals_r,
-                        y=galibier_rad["ee_fat"],
-                        mode="lines",
-                        line=dict(color="#4497C7", width=3, dash="dot"),
-                        name="Fett: AI Diagnostics (kcal/h)",
-                        customdata=_v2_rad_hover,
-                        hovertemplate="Fett (AI Diagnostics): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
-                        yaxis="y",
+                        x=p_vals_r, y=ee_fat_r,
+                        mode='lines',
+                        line=dict(color='#4497C7', width=3, dash='dot'),
+                        name='Fett: HYCYS Berechnung (Mader) (kcal/h)',
+                        hoverinfo='skip',
+                        yaxis='y'
                     ))
                     fig_met_u.add_trace(go.Scatter(
-                        x=p_vals_r,
-                        y=galibier_rad["kh_g"],
-                        mode="lines",
-                        line=dict(color="#FFB938", width=3, dash="dot"),
-                        name="KH: AI Diagnostics (g/h)",
-                        customdata=_v2_rad_hover,
-                        hovertemplate="KH (AI Diagnostics): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
-                        yaxis="y2",
+                        x=p_vals_r, y=kh_g_r,
+                        mode='lines',
+                        line=dict(color='#FFB938', width=3, dash='dot'),
+                        name='KH: HYCYS Berechnung (Mader) (g/h)',
+                        hoverinfo='skip',
+                        yaxis='y2'
                     ))
                 if 0 < fatmax_power <= int(p_vals_r[-1]):
                     _fm_half_w_r = max(20.0, float(p_vals_r[-1]) * 0.055)
@@ -4521,15 +5072,15 @@ elif sportart == "Radsport":
                         yanchor="top",
                         font=dict(size=14, color="#2CB7C1", family="Sora"),
                     )
-                if 0 < carb_match_power <= int(p_vals_r[-1]):
+                if 0 < _khm_p_ai <= int(p_vals_r[-1]):
                     fig_met_u.add_vline(
-                        x=carb_match_power,
+                        x=_khm_p_ai,
                         line_dash="dot",
                         line_color="#CDB663",
                         line_width=2.5,
                     )
                     fig_met_u.add_annotation(
-                        x=carb_match_power,
+                        x=_khm_p_ai,
                         y=0.10,
                         xref="x",
                         yref="paper",
@@ -4578,7 +5129,7 @@ elif sportart == "Radsport":
                     ),
                     hovermode="x",
                     height=530,
-                    legend=dict(orientation="h", x=0.5, xanchor="center", y=1.08, bgcolor="rgba(255,255,255,0.85)"),
+                    legend=dict(orientation="v", x=0.01, xanchor="left", y=0.99, yanchor="top", font=dict(size=10), bgcolor="rgba(255,255,255,0.8)"),
                     margin=dict(l=55, r=55, t=55, b=50),
                     plot_bgcolor='#F5F5F7'
                 )
@@ -4681,32 +5232,6 @@ elif sportart == "Radsport":
             for (zn, p_min, p_max, p_zl, hr_mn, hr_mx, hr_zl) in zones_rad_ui
         ])
         render_centered_html_table(df_zones_rad_ui)
-
-        if not is_rad_pres:
-            st.markdown("---")
-            
-            # Detailed Grid Table (nur in Diagnostik-Ansicht)
-            with st.expander("🔍 Detaillierter metabolischer Verlauf (Tabelle in 10W-Schritten)"):
-                df_table_rows = []
-                for p in range(0, max_x_plot + 1, 10):
-                    rows = df_sim[df_sim['power'] == p]
-                    if not rows.empty:
-                        row_data = rows.iloc[0]
-                        df_table_rows.append({
-                            'Leistung (Watt)': p,
-                            'VO2ss (ml/min/kg)': round(row_data['vo2ss'], 1) if not np.isnan(row_data['vo2ss']) else "-",
-                            'VLass (mmol/l/min)': round(row_data['vlass'], 3) if not np.isnan(row_data['vlass']) else "-",
-                            'VLaoxmax (mmol/l/min)': round(row_data['vlaoxmax'], 3) if not np.isnan(row_data['vlaoxmax']) else "-",
-                            'Pyruvatdefizit (mmol/l/min)': round(row_data['pyruvat_def'], 3) if not np.isnan(row_data['pyruvat_def']) else "-",
-                            'KH-Anteil (%)': f"{round(row_data['kh_pct'], 1)}%" if not np.isnan(row_data['kh_pct']) else "-",
-                            'Fett-Anteil (%)': f"{round(row_data['fat_pct'], 1)}%" if not np.isnan(row_data['fat_pct']) else "-",
-                            'kalk. RQ': round(row_data['rq'], 3) if not np.isnan(row_data['rq']) else "-",
-                            'EE gesamt (kcal/h)': int(round(row_data['ee_gesamt'], 0)) if not np.isnan(row_data['ee_gesamt']) else "-",
-                            'EE Fett (kcal/h)': int(round(row_data['ee_fett'], 0)) if not np.isnan(row_data['ee_fett']) else "-",
-                            'KH-Verbrauch (g/h)': round(row_data['ee_kh_g'], 1) if not np.isnan(row_data['ee_kh_g']) else "-",
-                            'HF (bpm)': f"{int(round(row_data['hr'], 0))}" if not np.isnan(row_data['hr']) else "-"
-                        })
-                render_centered_html_table(pd.DataFrame(df_table_rows))
 
         # --- RADSPORT PDF DOWNLOAD (nur in der Diagnostik-Ansicht) ---
         if not is_rad_pres:
@@ -4925,8 +5450,8 @@ elif sportart == "Radsport":
 
 # Testprotokoll selection placed at the very top of the sidebar for Laufauswertung
 test_types = [
-    "HYCYS Standart (5min / +0,4m/s)",
-    "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)"
+    "HYCYS Standard (5min / +0,4m/s)",
+    "Neues Protokoll (3min / +0,3m/s)"
 ]
 
 # 1. Upload (eingeklappt im gemeinsamen Menü "Diagnostik Daten Manuell hochladen")
@@ -5030,14 +5555,14 @@ def detect_spiro_stage_ends(df_spiro, anzahl, stufendauer_min=None, pausendauer_
 def _on_test_type_change():
     new_tt = st.session_state.get("test_type_lauft_widget", st.session_state.get("last_test_type"))
     st.session_state.last_test_type = new_tt
-    if new_tt == "HYCYS Standart (5min / +0,4m/s)":
+    if new_tt == "HYCYS Standard (5min / +0,4m/s)":
         st.session_state.start_v = 2.5
         st.session_state.v_increment = 0.400
         st.session_state.anzahl = 5
         st.session_state.stufendauer = 5.0
-    elif new_tt == "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)":
+    elif new_tt == "Neues Protokoll (3min / +0,3m/s)":
         st.session_state.start_v = 2.5
-        st.session_state.v_increment = 0.278
+        st.session_state.v_increment = 0.300
         st.session_state.anzahl = 8
         st.session_state.stufendauer = 3.0
     st.session_state.vorlauf = 60
@@ -5071,6 +5596,11 @@ def _on_test_type_change():
             del st.session_state[key]
 
 with st.sidebar.expander("Testprotokoll", expanded=False):
+    _old_new_proto = "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)"
+    if st.session_state.get("last_test_type") == _old_new_proto:
+        st.session_state.last_test_type = "Neues Protokoll (3min / +0,3m/s)"
+    if st.session_state.get("test_type_lauft_widget") == _old_new_proto:
+        st.session_state.test_type_lauft_widget = "Neues Protokoll (3min / +0,3m/s)"
     if "test_type_lauft_widget" not in st.session_state:
         st.session_state.test_type_lauft_widget = st.session_state.get("last_test_type", test_types[0])
     test_type = st.selectbox(
@@ -5096,7 +5626,7 @@ with st.sidebar.expander("Testprotokoll", expanded=False):
     st.session_state.start_v = start_v
 
     # Geschwindigkeitssteigerung fest über das gewählte Testprotokoll vorgegeben (nicht manuell auswählbar)
-    v_increment = 0.278 if test_type == "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)" else 0.400
+    v_increment = 0.300 if test_type == "Neues Protokoll (3min / +0,3m/s)" else 0.400
     st.session_state.v_increment = v_increment
 
     anzahl = st.number_input("Anzahl Stufen", value=int(st.session_state.anzahl), min_value=1, max_value=20, step=1, key="anzahl_lauft_widget")
@@ -5819,18 +6349,22 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     c_black = (0, 0, 0)
     c_white = (255, 255, 255)
 
+    _sora_scale = 0.86  # Sora läuft breiter als Arial -> Schriftgröße ans Original-PDF angleichen
+
     # Helper function to set fonts & colors and draw text
     def draw_text(x, y, text, size=8.3, font_style='', color=c_black, font_name=None):
         fname = font_name or pdf_font
-        pdf.set_font(fname, font_style, size)
+        eff_size = size * _sora_scale if fname == 'Sora' else size
+        pdf.set_font(fname, font_style, eff_size)
         pdf.set_text_color(*color)
         txt = str(text)
         if fname == 'Arial':
             txt = txt.encode('latin-1', 'replace').decode('latin-1')
-        pdf.text(x, y + size * 0.85, txt)
+        pdf.text(x, y + eff_size * 0.85, txt)
 
     def draw_text_centered(cx, y, text, size=8.3, font_style='', color=c_black):
-        pdf.set_font(pdf_font, font_style, size)
+        eff_size = size * _sora_scale if pdf_font == 'Sora' else size
+        pdf.set_font(pdf_font, font_style, eff_size)
         txt = str(text)
         if pdf_font == 'Arial':
             txt = txt.encode('latin-1', 'replace').decode('latin-1')
@@ -6081,7 +6615,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     labels_s1 = ["Name", "Geburtsdatum", "Coach", "Testdatum", "Sportart", "Kategorie"]
     vals_s1 = [athlete_name, birthdate, coach, test_date, sportart, kategorie]
-    y_coords_s1 = [490.7, 502.7, 542.6, 555.9, 582.6, 595.9]
+    y_coords_s1 = [501.7, 513.7, 553.6, 566.9, 593.6, 606.9]
     for lbl, val, y_coord in zip(labels_s1, vals_s1, y_coords_s1):
         draw_text(111.0, y_coord, lbl, size=8.3, color=c_black)
         draw_text(214.5, y_coord, val, size=8.3, font_style='B', color=c_black)
@@ -6145,7 +6679,17 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     for i, (wedge, autotext) in enumerate(zip(wedges, autotexts)):
         theta = np.deg2rad(wedge.theta1 + (wedge.theta2 - wedge.theta1) / 2.0)
         e = 0.12 if i == 0 else 0.0
-        d = 0.65 if i == 0 else 0.50
+        if i == 0:
+            if body_fat_pct < 9.0:
+                d = 0.80
+                autotext.set_fontsize(6.8)
+            elif body_fat_pct < 12.5:
+                d = 0.75
+                autotext.set_fontsize(7.2)
+            else:
+                d = 0.65
+        else:
+            d = 0.50
         x = (e + d) * np.cos(theta)
         y = (e + d) * np.sin(theta)
         autotext.set_position((x, y))
@@ -6174,7 +6718,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
     draw_text_centered(114.02 + 112.94 / 2.0, 316.1, "VLamax", size=8.2, font_style='B', color=c_white)
     
     vla_ans_str = f"{vla_val:.2f} mmol/l/s".replace('.', ',') if vla_val > 0 else "-"
-    draw_text_centered(114.02 + 112.94 / 2.0, 314.9 + 10.44 + 0.8, vla_ans_str, size=8.2, font_style='B', color=c_dark_grey)
+    draw_text_centered(114.02 + 112.94 / 2.0, 314.9 + 10.44 + 3.0, vla_ans_str, size=8.2, font_style='B', color=c_dark_grey)
 
     # VO2max Section
     draw_rect(57.6, 355.0, 343.6, 10.44, fill_color=c_teal)
@@ -6191,15 +6735,15 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     draw_rect(57.6, 375.0, 143.6, 10.44, fill_color=c_gold)
     draw_text_centered(57.6 + 143.6 / 2.0, 376.2, "VO2max abs.", size=8.2, font_style='B', color=c_white)
-    draw_text_centered(57.6 + 143.6 / 2.0, 375.0 + 10.44 + 0.8, vo2_abs_str, size=8.2, font_style='B', color=c_dark_grey)
+    draw_text_centered(57.6 + 143.6 / 2.0, 375.0 + 10.44 + 3.0, vo2_abs_str, size=8.2, font_style='B', color=c_dark_grey)
     
     draw_rect(201.2, 375.0, 143.6, 10.44, fill_color=c_gold)
     draw_text_centered(201.2 + 143.6 / 2.0, 376.2, "VO2max rel.", size=8.2, font_style='B', color=c_white)
-    draw_text_centered(201.2 + 143.6 / 2.0, 375.0 + 10.44 + 0.8, vo2_rel_str, size=8.2, font_style='B', color=c_dark_grey)
+    draw_text_centered(201.2 + 143.6 / 2.0, 375.0 + 10.44 + 3.0, vo2_rel_str, size=8.2, font_style='B', color=c_dark_grey)
     
     draw_rect(344.8, 375.0, 143.4, 10.44, fill_color=c_gold)
     draw_text_centered(344.8 + 143.4 / 2.0, 376.2, "VO2max rel. FFM", size=8.2, font_style='B', color=c_white)
-    draw_text_centered(344.8 + 143.4 / 2.0, 375.0 + 10.44 + 0.8, vo2_ffm_str, size=8.2, font_style='B', color=c_dark_grey)
+    draw_text_centered(344.8 + 143.4 / 2.0, 375.0 + 10.44 + 3.0, vo2_ffm_str, size=8.2, font_style='B', color=c_dark_grey)
 
     # Lactate kinetics plot
     draw_rect(57.6, 415.0, 458.1, 10.44, fill_color=c_teal)
@@ -6288,19 +6832,19 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax2.text(0.36, 0.40, 'Laktatabbau', color='#2CB7C1', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
         ax2.text(0.75, 0.29, 'Laktatproduktion', color='#CDB663', fontsize=7.5, fontweight='bold', ha='center', va='center', transform=ax2.transAxes, bbox=bbox_props, zorder=10)
 
-    ax.set_ylabel(r'$\mathbf{VO_2}$ (ml/min)', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_ylabel(r'$\mathbf{VO_2}$ (ml/min)', color='#636362', fontsize=7, fontweight='bold', labelpad=8)
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{int(round(x)):,}".replace(",", ".")))
     ax.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2)
     ax.grid(True, axis='y', linestyle='-', linewidth=0.8, color='#F5F5F7')
     ax.set_axisbelow(True)
 
-    ax2.set_ylabel('Laktatkinetik (mmol/l/min)', color='#2CB7C1', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Laktatkinetik (mmol/l/min)', color='#2CB7C1', fontsize=7, fontweight='bold', labelpad=8)
     ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{x:.1f}".replace(".", ",")))
     ax2.tick_params(axis='y', labelcolor='#2CB7C1', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2 in ax2.get_yticklabels():
         lbl_y2.set_color('#2CB7C1')
     
-    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=7, fontweight='bold', labelpad=8)
     ax.set_xlim(v_start, v_plot_end)
     if len(stage_speeds_pdf) > 0:
         ax.set_xticks(stage_speeds_pdf)
@@ -6388,8 +6932,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax.set_xlim(-0.55, max(len(valid_lo_s3) - 0.45, 0.55))
     ax.set_ylim(5, 15)
     ax.set_yticks([5, 7, 9, 11, 13, 15])
-    ax.set_ylabel('Laufökonomie', color='#636362', fontsize=6.5, fontweight='bold')
-    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_ylabel('Laufökonomie', color='#636362', fontsize=6.5, fontweight='bold', labelpad=8)
+    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=6.5, fontweight='bold', labelpad=8)
     ax.tick_params(axis='both', labelcolor='#636362', labelsize=5.5, width=1.2)
     for label in ax.get_xticklabels(): label.set_weight('bold')
     for label in ax.get_yticklabels(): label.set_weight('bold')
@@ -6471,8 +7015,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     for label in ax.get_xticklabels(): label.set_weight('bold'); label.set_size(5.5)
     for label in ax.get_yticklabels(): label.set_weight('bold'); label.set_size(5.5)
-    ax.set_xlabel('Marathon-Zielzeit (h:mm)', color='#636362', fontsize=6.5, fontweight='bold')
-    ax.set_ylabel('Verbesserung Laufökonomie (%)', color='#636362', fontsize=6.5, fontweight='bold')
+    ax.set_xlabel('Marathon-Zielzeit (h:mm)', color='#636362', fontsize=6.5, fontweight='bold', labelpad=8)
+    ax.set_ylabel('Verbesserung Laufökonomie (%)', color='#636362', fontsize=6.5, fontweight='bold', labelpad=8)
     ax.tick_params(axis='both', labelcolor='#636362', width=1.2)
     for s in ax.spines.values(): s.set_color('#636362'); s.set_linewidth(1.2)
     ax.grid(True, axis='x', linestyle='-', linewidth=0.8, color='#F5F5F7')
@@ -6593,8 +7137,8 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
 
     # Energetik chart matching original HYCYS PDF Page 4 1:1
     fig, ax = plt.subplots(figsize=(6.0, 3.2), dpi=300)
-    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=7, fontweight='bold')
-    ax.set_ylabel('Energieverbrauch (kcal/h)', color='#636362', fontsize=7, fontweight='bold')
+    ax.set_xlabel('Geschwindigkeit (m/s)', color='#636362', fontsize=7, fontweight='bold', labelpad=8)
+    ax.set_ylabel('Energieverbrauch (kcal/h)', color='#636362', fontsize=7, fontweight='bold', labelpad=8)
     
     v_start = float(stage_speeds_pdf[0]) if len(stage_speeds_pdf) > 0 else 2.5
     v_end = float(stage_speeds_pdf[-1]) if len(stage_speeds_pdf) > 0 else 4.5
@@ -6607,7 +7151,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         ax.set_xticklabels([f"{v:.1f}".replace(".", ",") if _all_1dec_e else f"{v:.2f}".replace(".", ",") for v in stage_speeds_pdf])
     
     ax2 = ax.twinx()
-    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#CDB663', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#CDB663', fontsize=7, fontweight='bold', labelpad=8)
     
     if has_spiro and fatmax_speed is not None:
         vis_mask = (v_grid >= x_lo - 1e-6) & (v_grid <= x_hi + 1e-6)
@@ -6715,7 +7259,7 @@ def create_pdf(athlete_name, birthdate, test_date, test_type, weight, body_fat_p
         
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: f"{int(round(x)):,}".replace(",", ".")))
     ax.tick_params(axis='both', labelcolor='#636362', labelsize=6, width=1.2)
-    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#636362', fontsize=7, fontweight='bold')
+    ax2.set_ylabel('Kohlenhydrat-Verbrauch (g/h)', color='#636362', fontsize=7, fontweight='bold', labelpad=8)
     ax2.tick_params(axis='y', labelcolor='#636362', labelsize=6, width=1.2, colors='#636362')
     for lbl_y2_e in ax2.get_yticklabels():
         lbl_y2_e.set_color('#636362')
@@ -7075,7 +7619,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     raw_hr = np.concatenate([[ruhe_hr], hr])
     abs_vo2max, rel_vo2max = 0.0, 0.0
     _cur_stufendauer = float(st.session_state.get("stufendauer", 5.0))
-    _is_3min_proto = (test_type == "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)") or (_cur_stufendauer <= 3.5)
+    _is_3min_proto = (test_type == "Neues Protokoll (3min / +0,3m/s)") or (_cur_stufendauer <= 3.5)
     steady_fenster = 90 if _is_3min_proto else 120      # 90s für 3min-Stufen, 120s für 5min-Stufen
     vo2_steady_values = []
     vo2_steady_abs = []      # absoluter VO2-Steady-State (ml/min) je Stufe
@@ -7169,7 +7713,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 vorlauf = st.session_state.get("vorlauf", 60)
                 stage_sec = int(stufendauer * 60)
                 pause_sec = int(pausendauer)
-                steady_fenster = 90 if ((test_type == "Neues Protokoll (3min / +1km/h bzw. 0,278m/s)") or (stufendauer <= 3.5)) else 120
+                steady_fenster = 90 if ((test_type == "Neues Protokoll (3min / +0,3m/s)") or (stufendauer <= 3.5)) else 120
                 max_spiro_t = float(spiro_df['Time'].max()) if not spiro_df.empty else 0.0
                 det_ends_valid = []
                 if "detected_stage_ends" in st.session_state and len(st.session_state.detected_stage_ends) >= 2:
@@ -7407,7 +7951,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     if "lauf_view_mode" not in st.session_state:
         st.session_state.lauf_view_mode = "🛠️ Diagnostik & Feineinstellung"
 
-    col_vm_l1, col_vm_l2 = st.columns([2.2, 1.0])
+    col_vm_l1, col_vm_l2, col_vm_l3 = st.columns([1.6, 0.85, 1.05])
     with col_vm_l1:
         _lauf_ansicht_lbl = "Diagnostik-Ansicht" if st.session_state.lauf_view_mode == "🛠️ Diagnostik & Feineinstellung" else "Präsentationsansicht"
         st.markdown(
@@ -7415,13 +7959,21 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             unsafe_allow_html=True,
         )
     with col_vm_l2:
+        _sb_hidden_lauf = st.session_state.get("sidebar_hidden", False)
+        _sb_lbl_lauf = "▶️ Sidebar einblenden" if _sb_hidden_lauf else "◀️ Sidebar ausblenden"
+        if st.button(_sb_lbl_lauf, use_container_width=True, key="btn_toggle_sidebar_lauf_top"):
+            st.session_state.sidebar_hidden = not _sb_hidden_lauf
+            st.rerun()
+    with col_vm_l3:
         if st.session_state.lauf_view_mode == "🛠️ Diagnostik & Feineinstellung":
             if st.button("🖥️ Zur Präsentationsansicht wechseln", type="primary", use_container_width=True, key="btn_to_pres_lauf_top"):
                 st.session_state.lauf_view_mode = "🖥️ Präsentations-Modus (Athletengespräch)"
+                st.session_state.sidebar_hidden = True
                 st.rerun()
         else:
             if st.button("🛠️ Zurück zur Diagnostik-Ansicht", use_container_width=True, key="btn_to_diag_lauf_top"):
                 st.session_state.lauf_view_mode = "🛠️ Diagnostik & Feineinstellung"
+                st.session_state.sidebar_hidden = False
                 st.rerun()
 
     is_lauf_pres = (st.session_state.lauf_view_mode == "🖥️ Präsentations-Modus (Athletengespräch)")
@@ -7766,11 +8318,14 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
 
             st.markdown("<div style='margin-top: 4px; margin-bottom: 4px; font-weight: 700; font-size: 13px; color: #000000; text-align: center;'>Anaerobe Schwelle</div>", unsafe_allow_html=True)
             if is_lauf_pres:
-                df_for_schwellen_ui = df_res.iloc[[0]]
-            elif not use_lt_model:
-                df_for_schwellen_ui = df_res[df_res["Modell"].astype(str).str.contains("OBLA", na=False)]
+                _df_sel_pres = df_res[df_res["Modell"] == selected_model_name]
+                df_for_schwellen_ui = _df_sel_pres if not _df_sel_pres.empty else df_res.iloc[[0]]
             else:
-                df_for_schwellen_ui = df_res
+                # In der Diagnostik-Ansicht immer beide (aktive Schwelle zuerst -> fett markiert, andere darunter normal)
+                df_for_schwellen_ui = pd.concat([
+                    df_res[df_res["Modell"] == selected_model_name],
+                    df_res[df_res["Modell"] != selected_model_name],
+                ]).reset_index(drop=True)
             schwellen_rows_fmt = []
             for _, r_s in df_for_schwellen_ui.iterrows():
                 row_s_dict = {
@@ -7907,7 +8462,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 max_hr_plot = float(np.max(hr_valid_vals))
                 ax_hr.set_ylim(bottom=max(40.0, min_hr_plot - 18.0), top=max_hr_plot + 20.0)
                 ax_hr.yaxis.set_major_locator(MaxNLocator(integer=True))
-                ax_hr.set_ylabel("Herzfrequenz (bpm)", color="#FFB938")
+                ax_hr.set_ylabel("Herzfrequenz (bpm)", color="#FFB938", labelpad=8)
                 ax_hr.tick_params(axis='y', labelcolor="#FFB938")
 
             max_lac_plot = max(list(lactate) + [float(poly_func(v_end))]) if len(lactate) > 0 else 10.0
@@ -7915,8 +8470,8 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             if len(stage_tickvals) > 0:
                 ax.set_xticks(stage_tickvals)
                 ax.set_xticklabels(stage_ticktext)
-            ax.set_xlabel("Geschwindigkeit (min/km)")
-            ax.set_ylabel("Laktat (mmol/l)")
+            ax.set_xlabel("Geschwindigkeit (min/km)", labelpad=8)
+            ax.set_ylabel("Laktat (mmol/l)", labelpad=8)
             handles_l, labels_l = ax.get_legend_handles_labels()
             ax.legend(handles_l, labels_l, loc='upper left', fontsize=7.5, framealpha=0.9)
             fig_laktat = fig
@@ -7967,7 +8522,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         showlegend=False,
                     )
                 )
-            if use_lt_model and v_ltp1_val is not None and lac_ltp1_val is not None:
+            if (use_lt_model or not is_lauf_pres) and v_ltp1_val is not None and lac_ltp1_val is not None:
                 fig_lak_ui.add_trace(
                     go.Scatter(
                         x=[v_ltp1_val],
@@ -7979,7 +8534,11 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         hovertemplate="LT1: %{customdata} min/km<br>Laktat: %{y:.2f} mmol/l<extra></extra>",
                     )
                 )
-            for _, r in df_res_legend_order.iterrows():
+            _df_ui_legend = pd.concat([
+                df_res[~df_res["Modell"].astype(str).str.contains("OBLA", na=False)],
+                df_res[df_res["Modell"].astype(str).str.contains("OBLA", na=False)],
+            ]).reset_index(drop=True) if not is_lauf_pres else df_res_legend_order
+            for _, r in _df_ui_legend.iterrows():
                 if isinstance(r["v"], (int, float, np.number)) and pd.notna(r["v"]) and pd.notna(r["Laktat"]):
                     is_obla = "OBLA" in str(r["Modell"])
                     m_color = "#CDB663" if is_obla else "#2CB7C1"
@@ -8043,6 +8602,21 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
     # Im Präsentations-Modus kommt die Live-Simulation (inkl. Wasserfall-Diagramm) nach den Schwellen
     pot_sim_dict_lauf = None
     if is_lauf_pres:
+        _lo_radar_ist = 0.0
+        if has_spiro and len(vo2_steady_abs) > 0:
+            try:
+                _lo_vals_r = calculate_laufokonomie_hycys_stages(
+                    speeds_arr=list(speed[:len(vo2_steady_abs)]),
+                    vo2_abs_arr=list(vo2_steady_abs),
+                    vco2_abs_arr=list(vco2_steady_abs) if len(vco2_steady_abs) >= len(vo2_steady_abs) else [0.0] * len(vo2_steady_abs),
+                    weight=float(weight),
+                    v_thresh=float(v_ans) if v_ans > 0 else None,
+                )
+                _lo_valid_r = [float(x) for x in _lo_vals_r if x is not None and pd.notna(x) and x > 0]
+                if _lo_valid_r:
+                    _lo_radar_ist = float(np.mean(_lo_valid_r))
+            except Exception:
+                pass
         pot_sim_dict_lauf = render_ans_coaching_diagrams(
             mode="running",
             weight_ist=float(weight),
@@ -8058,6 +8632,10 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
             default_bf_delta=-1.5,
             key_prefix="lauf",
             is_presentation=True,
+            fatmax_ist=float(v_fatmax) if v_fatmax > 0 else float(v_ans * 0.78),
+            fatmax_pot=float(pot_v_fatmax) if "pot_v_fatmax" in locals() and pot_v_fatmax > 0 else float(v_ans * 0.78),
+            lo_ist=_lo_radar_ist,
+            lo_pot=_lo_radar_ist,
         )
 
     # FETT & KOHLENHYDRAT STOFFWECHSEL & KH-MATCH (im rechten Fenster einstellbar)
@@ -8183,25 +8761,72 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     spiro_fett_kcal_meas.append(float(_f_sm))
                     spiro_kh_g_meas.append(float(_k_sm))
 
+        # KH-Match für Laufen auf Basis der gemessenen Spiro-Werte (Fallback: AI Diagnostics)
+        _has_spiro_curves_lauf = False
+        _sp_v_unique = np.array([])
+        _sp_f_unique = np.array([])
+        _sp_k_unique = np.array([])
+        _sp_v_khm_grid = np.array([])
+        _sp_f_khm_grid = np.array([])
+        _sp_k_khm_grid = np.array([])
+        if len(spiro_v_meas) >= 2:
+            try:
+                from scipy.interpolate import PchipInterpolator
+                _sp_order = np.argsort(spiro_v_meas)
+                _sp_v_arr = np.array(spiro_v_meas, dtype=float)[_sp_order]
+                _sp_f_arr = np.array(spiro_fett_kcal_meas, dtype=float)[_sp_order]
+                _sp_k_arr = np.array(spiro_kh_g_meas, dtype=float)[_sp_order]
+                _sp_v_unique, _sp_u_idx = np.unique(_sp_v_arr, return_index=True)
+                _sp_f_unique = _sp_f_arr[_sp_u_idx]
+                _sp_k_unique = _sp_k_arr[_sp_u_idx]
+                if len(_sp_v_unique) >= 2:
+                    _has_spiro_curves_lauf = True
+                    _sp_v_khm_grid = np.arange(float(_sp_v_unique[0]), float(_sp_v_unique[-1]) + 1e-6, 0.01)
+                    _pchip_fett_khm = PchipInterpolator(_sp_v_unique, _sp_f_unique)
+                    _pchip_kh_khm = PchipInterpolator(_sp_v_unique, _sp_k_unique)
+                    _sp_f_khm_grid = np.clip(_pchip_fett_khm(_sp_v_khm_grid), 0.0, None)
+                    _sp_k_khm_grid = np.clip(_pchip_kh_khm(_sp_v_khm_grid), 0.0, None)
+
+                    _le_sp_khm = _sp_k_khm_grid <= kh_intake_lauf
+                    if np.any(_le_sp_khm):
+                        _idx_sp_khm = int(np.where(_le_sp_khm)[0][-1])
+                    else:
+                        _idx_sp_khm = int(np.argmin(np.abs(_sp_k_khm_grid - kh_intake_lauf)))
+                    v_kh_match_lauf = float(_sp_v_khm_grid[_idx_sp_khm])
+                    kh_at_match_lauf = float(_sp_k_khm_grid[_idx_sp_khm])
+                    fat_g_at_match_lauf = float(_sp_f_khm_grid[_idx_sp_khm]) / 9.3
+                    ee_at_match_lauf = float(_sp_f_khm_grid[_idx_sp_khm]) + kh_at_match_lauf * 4.063
+            except Exception:
+                _has_spiro_curves_lauf = False
+
+        if not _has_spiro_curves_lauf:
+            v_kh_match_lauf = float(galibier_lauf["v_kh_match"])
+            kh_at_match_lauf = float(kh_intake_lauf)
+            fat_g_at_match_lauf = float(galibier_lauf["fat_g_at_match"])
+            ee_at_match_lauf = float(fat_g_at_match_lauf * 9.3 + kh_at_match_lauf * 4.063)
+
+        _khm_basis_lbl_lauf = "Gemessene Spiro Werte" if _has_spiro_curves_lauf else "AI Diagnostics"
+        st.session_state["v_kh_match_lauf"] = v_kh_match_lauf
+        pace_khm_lauf_str = format_pace_mmss(v_kh_match_lauf)
+        kmh_khm_lauf_str = f"{v_kh_match_lauf * 3.6:.1f}".replace(".", ",")
+        ms_khm_lauf_str = f"{v_kh_match_lauf:.2f}".replace(".", ",")
+        if hr_mask_khm.sum() >= 2:
+            hf_khm_lauf_str = f"{int(round(hr_slope_khm * v_kh_match_lauf + hr_intercept_khm, 0))} bpm"
+        elif hr_mask_khm.sum() == 1:
+            hf_khm_lauf_str = f"{int(round(float(hr[hr_mask_khm][0]), 0))} bpm"
+        else:
+            hf_khm_lauf_str = "-"
+
         col_stoff_chart, col_stoff_khm = st.columns([1.95, 1.05])
         with col_stoff_chart:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>Fett & Kohlenhydrat Stoffwechsel</h3>", unsafe_allow_html=True)
-            _c_v2_lauf, _c_sp_lauf = st.columns([1.0, 1.0])
-            with _c_v2_lauf:
-                show_v2_galibier_lauf = st.checkbox(
-                    "AI Diagnostics einblenden",
-                    value=False,
-                    key="show_v2_galibier_lauf",
-                )
+            show_v2_galibier_lauf = st.checkbox(
+                "AI Diagnostics einblenden",
+                value=False,
+                key="show_v2_galibier_lauf",
+            )
             show_v2_km_band_lauf = False
-            with _c_sp_lauf:
-                show_spiro_met_curves = False
-                if len(spiro_v_meas) >= 2:
-                    show_spiro_met_curves = st.checkbox(
-                        "Gemessene Spiro Werte einblenden",
-                        value=False,
-                        key="show_spiro_met_curves_lauf",
-                    )
+            show_spiro_met_curves = _has_spiro_curves_lauf
 
         with col_stoff_khm:
             st.markdown("<h3 style='text-align: center; margin-bottom: 6px;'>KH-Match</h3>", unsafe_allow_html=True)
@@ -8221,7 +8846,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 f"""
                 <div style="border:1px solid #F5F5F7; border-left:5px solid #CDB663; border-radius:6px; padding:14px 16px; background-color:#FFFFFF; margin-top:6px;">
                     <div style="font-size:12.5px; font-weight:700; color:#000000; text-transform:uppercase; margin-bottom:10px;">
-                        ⚡ KH-Match bei {int(round(kh_intake_lauf))} g KH/h Zufuhr (Version 1 - HYCYS Berechnung (Mader))
+                        ⚡ KH-Match bei {int(round(kh_intake_lauf))} g KH/h Zufuhr ({_khm_basis_lbl_lauf})
                     </div>
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; text-align:center;">
                         <div style="background:#F5F5F7; padding:10px 8px; border-radius:5px; border:1px solid #F5F5F7;">
@@ -8332,79 +8957,93 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                     customdata=custom_hover_e,
                     hovertemplate=(
                         "<b>Pace: %{customdata[0]} min/km (%{customdata[1]} km/h)</b><br>"
-                        "Gesamtenergie: <b>%{customdata[2]} kcal/h</b><br>"
-                        "Fett (Version 1 - HYCYS Berechnung (Mader)): <b>%{customdata[3]} g/h Fett</b> (%{customdata[4]} kcal/h)<br>"
-                        "KH (Version 1 - HYCYS Berechnung (Mader)): <b>%{customdata[5]} g/h KH</b> (%{customdata[6]} kcal/h)"
-                        "<extra></extra>"
+                        "Gesamtenergie: <b>%{customdata[2]} kcal/h</b><extra></extra>"
                     ),
                     yaxis="y",
                 )
             )
 
-            # Kurve 2: Fettverbrennung (kcal/h) (Linke Y-Achse)
-            fig_stoff.add_trace(
-                go.Scatter(
-                    x=v_vis_e,
-                    y=fat_kcal_vis_e,
-                    mode="lines",
-                    line=dict(color="#2CB7C1", width=3),
-                    name="Fett: Version 1 - HYCYS Berechnung (Mader) (kcal/h)",
-                    hoverinfo="skip",
-                    yaxis="y",
-                )
-            )
+            # Default beim Laufen: Gemessene Spiro Werte (Mader wird nicht mehr angeboten)
+            if _has_spiro_curves_lauf:
+                _sp_grid_mask = (v_vis_e >= float(_sp_v_unique[0]) - 1e-6) & (v_vis_e <= float(_sp_v_unique[-1]) + 1e-6)
+                _sp_v_smooth = v_vis_e[_sp_grid_mask] if np.sum(_sp_grid_mask) >= 5 else _sp_v_khm_grid
+                _sp_f_smooth = np.clip(PchipInterpolator(_sp_v_unique, _sp_f_unique)(_sp_v_smooth), 0.0, None)
+                _sp_k_smooth = np.clip(PchipInterpolator(_sp_v_unique, _sp_k_unique)(_sp_v_smooth), 0.0, None)
 
-            # Kurve 3: Kohlenhydrat-Verbrauch (g/h) (Rechte Y-Achse)
-            fig_stoff.add_trace(
-                go.Scatter(
-                    x=v_vis_e,
-                    y=kh_g_vis_e,
-                    mode="lines",
-                    line=dict(color="#CDB663", width=3),
-                    name="KH: Version 1 - HYCYS Berechnung (Mader) (g/h)",
-                    hoverinfo="skip",
-                    yaxis="y2",
+                _sp_custom_smooth = np.column_stack([
+                    [f"{val / 9.3:.1f}".replace(".", ",") for val in _sp_f_smooth],
+                    [f"{int(round(val))}" for val in _sp_f_smooth],
+                    [f"{val:.1f}".replace(".", ",") for val in _sp_k_smooth],
+                    [f"{int(round(val * 4.063))}" for val in _sp_k_smooth],
+                ])
+                _sp_custom_pts = np.column_stack([
+                    [format_pace_mmss(vv) for vv in _sp_v_unique],
+                    [f"{vv * 3.6:.1f}".replace(".", ",") for vv in _sp_v_unique],
+                    [f"{val / 9.3:.1f}".replace(".", ",") for val in _sp_f_unique],
+                    [f"{int(round(val))}" for val in _sp_f_unique],
+                    [f"{val:.1f}".replace(".", ",") for val in _sp_k_unique],
+                    [f"{int(round(val * 4.063))}" for val in _sp_k_unique],
+                ])
+
+                fig_stoff.add_trace(
+                    go.Scatter(
+                        x=_sp_v_smooth,
+                        y=_sp_f_smooth,
+                        mode="lines",
+                        line=dict(color="#2CB7C1", width=3),
+                        name="Fett: Gemessene Spiro Werte (kcal/h)",
+                        customdata=_sp_custom_smooth,
+                        hovertemplate="Fett (Gemessene Spiro Werte): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h)<extra></extra>",
+                        yaxis="y",
+                    )
                 )
-            )
+                fig_stoff.add_trace(
+                    go.Scatter(
+                        x=_sp_v_unique,
+                        y=_sp_f_unique,
+                        mode="markers",
+                        marker=dict(symbol="circle", size=8, color="#2CB7C1", line=dict(width=1.5, color="#FFFFFF")),
+                        name="Fett Stufenwert (Gemessene Spiro Werte)",
+                        customdata=_sp_custom_pts,
+                        hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>Fett (Gemessene Spiro Werte): <b>%{customdata[2]} g/h</b> (%{customdata[3]} kcal/h)<extra></extra>",
+                        showlegend=False,
+                        yaxis="y",
+                    )
+                )
+                fig_stoff.add_trace(
+                    go.Scatter(
+                        x=_sp_v_smooth,
+                        y=_sp_k_smooth,
+                        mode="lines",
+                        line=dict(color="#CDB663", width=3),
+                        name="KH: Gemessene Spiro Werte (g/h)",
+                        customdata=_sp_custom_smooth,
+                        hovertemplate="KH (Gemessene Spiro Werte): <b>%{customdata[2]} g/h KH</b> (%{customdata[3]} kcal/h)<extra></extra>",
+                        yaxis="y2",
+                    )
+                )
+                fig_stoff.add_trace(
+                    go.Scatter(
+                        x=_sp_v_unique,
+                        y=_sp_k_unique,
+                        mode="markers",
+                        marker=dict(symbol="circle", size=8, color="#CDB663", line=dict(width=1.5, color="#FFFFFF")),
+                        name="KH Stufenwert (Gemessene Spiro Werte)",
+                        customdata=_sp_custom_pts,
+                        hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>KH (Gemessene Spiro Werte): <b>%{customdata[4]} g/h</b> (%{customdata[5]} kcal/h)<extra></extra>",
+                        showlegend=False,
+                        yaxis="y2",
+                    )
+                )
 
             # Optionale Kurven: AI Diagnostics
-            if show_v2_galibier_lauf:
+            if show_v2_galibier_lauf or not _has_spiro_curves_lauf:
                 _v2_fat_vis = galibier_lauf["ee_fat"][valid_ener_mask]
                 _v2_fat_g_vis = galibier_lauf["fat_g"][valid_ener_mask]
                 _v2_fat_pct_vis = galibier_lauf["fat_pct"][valid_ener_mask]
                 _v2_kh_g_vis = galibier_lauf["kh_g"][valid_ener_mask]
                 _v2_kh_kcal_vis = galibier_lauf["kh_kcal"][valid_ener_mask]
                 _v2_kh_pct_vis = galibier_lauf["kh_pct"][valid_ener_mask]
-
-                if show_v2_km_band_lauf:
-                    _v2_fat_lo_vis = galibier_lauf["ee_fat_low"][valid_ener_mask]
-                    _v2_fat_hi_vis = galibier_lauf["ee_fat_high"][valid_ener_mask]
-                    _v2_kh_lo_vis = galibier_lauf["kh_g_low"][valid_ener_mask]
-                    _v2_kh_hi_vis = galibier_lauf["kh_g_high"][valid_ener_mask]
-                    fig_stoff.add_trace(
-                        go.Scatter(
-                            x=np.concatenate([v_vis_e, v_vis_e[::-1]]),
-                            y=np.concatenate([_v2_fat_hi_vis, _v2_fat_lo_vis[::-1]]),
-                            fill="toself",
-                            fillcolor="rgba(68, 151, 199, 0.13)",
-                            line=dict(color="rgba(255,255,255,0)"),
-                            hoverinfo="skip",
-                            name="Fett Spannweite: AI Diagnostics",
-                            yaxis="y",
-                        )
-                    )
-                    fig_stoff.add_trace(
-                        go.Scatter(
-                            x=np.concatenate([v_vis_e, v_vis_e[::-1]]),
-                            y=np.concatenate([_v2_kh_hi_vis, _v2_kh_lo_vis[::-1]]),
-                            fill="toself",
-                            fillcolor="rgba(205, 182, 99, 0.13)",
-                            line=dict(color="rgba(255,255,255,0)"),
-                            hoverinfo="skip",
-                            name="KH Spannweite: AI Diagnostics",
-                            yaxis="y2",
-                        )
-                    )
 
                 _v2_lauf_hover = np.column_stack([
                     [f"{v:.1f}".replace(".", ",") for v in _v2_fat_g_vis],
@@ -8419,7 +9058,7 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=v_vis_e,
                         y=_v2_fat_vis,
                         mode="lines",
-                        line=dict(color="#4497C7", width=3, dash="dot"),
+                        line=dict(color="#4497C7" if _has_spiro_curves_lauf else "#2CB7C1", width=3, dash="dot" if _has_spiro_curves_lauf else "solid"),
                         name="Fett: AI Diagnostics (kcal/h)",
                         customdata=_v2_lauf_hover,
                         hovertemplate="Fett (AI Diagnostics): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h · %{customdata[2]} %)<extra></extra>",
@@ -8431,101 +9070,13 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                         x=v_vis_e,
                         y=_v2_kh_g_vis,
                         mode="lines",
-                        line=dict(color="#FFB938", width=3, dash="dot"),
+                        line=dict(color="#FFB938" if _has_spiro_curves_lauf else "#CDB663", width=3, dash="dot" if _has_spiro_curves_lauf else "solid"),
                         name="KH: AI Diagnostics (g/h)",
                         customdata=_v2_lauf_hover,
                         hovertemplate="KH (AI Diagnostics): <b>%{customdata[3]} g/h KH</b> (%{customdata[4]} kcal/h · %{customdata[5]} %)<extra></extra>",
                         yaxis="y2",
                     )
                 )
-
-            # Optionale Vergleichskurven: Gemessene Spiro Werte
-            if show_spiro_met_curves and len(spiro_v_meas) >= 2:
-                from scipy.interpolate import PchipInterpolator
-                _sp_order = np.argsort(spiro_v_meas)
-                _sp_v_arr = np.array(spiro_v_meas, dtype=float)[_sp_order]
-                _sp_f_arr = np.array(spiro_fett_kcal_meas, dtype=float)[_sp_order]
-                _sp_k_arr = np.array(spiro_kh_g_meas, dtype=float)[_sp_order]
-                _sp_v_unique, _sp_u_idx = np.unique(_sp_v_arr, return_index=True)
-                _sp_f_unique = _sp_f_arr[_sp_u_idx]
-                _sp_k_unique = _sp_k_arr[_sp_u_idx]
-
-                if len(_sp_v_unique) >= 2:
-                    _sp_grid_mask = (v_vis_e >= float(_sp_v_unique[0]) - 1e-6) & (v_vis_e <= float(_sp_v_unique[-1]) + 1e-6)
-                    _sp_v_smooth = v_vis_e[_sp_grid_mask] if np.sum(_sp_grid_mask) >= 5 else np.linspace(float(_sp_v_unique[0]), float(_sp_v_unique[-1]), 100)
-                    _pchip_fett = PchipInterpolator(_sp_v_unique, _sp_f_unique)
-                    _pchip_kh = PchipInterpolator(_sp_v_unique, _sp_k_unique)
-                    _sp_f_smooth = np.clip(_pchip_fett(_sp_v_smooth), 0.0, None)
-                    _sp_k_smooth = np.clip(_pchip_kh(_sp_v_smooth), 0.0, None)
-
-                    _sp_custom_smooth = np.column_stack([
-                        [f"{val / 9.3:.1f}".replace(".", ",") for val in _sp_f_smooth],
-                        [f"{int(round(val))}" for val in _sp_f_smooth],
-                        [f"{val:.1f}".replace(".", ",") for val in _sp_k_smooth],
-                        [f"{int(round(val * 4.063))}" for val in _sp_k_smooth],
-                    ])
-                    _sp_custom_pts = np.column_stack([
-                        [format_pace_mmss(vv) for vv in _sp_v_unique],
-                        [f"{vv * 3.6:.1f}".replace(".", ",") for vv in _sp_v_unique],
-                        [f"{val / 9.3:.1f}".replace(".", ",") for val in _sp_f_unique],
-                        [f"{int(round(val))}" for val in _sp_f_unique],
-                        [f"{val:.1f}".replace(".", ",") for val in _sp_k_unique],
-                        [f"{int(round(val * 4.063))}" for val in _sp_k_unique],
-                    ])
-
-                    # Kurve 4: Gemessener Fettstoffwechsel aus Spiro (kcal/h) (Linke Y-Achse)
-                    fig_stoff.add_trace(
-                        go.Scatter(
-                            x=_sp_v_smooth,
-                            y=_sp_f_smooth,
-                            mode="lines",
-                            line=dict(color="#2CB7C1", width=3, dash="dash"),
-                            name="Fett: Gemessene Spiro Werte (kcal/h)",
-                            customdata=_sp_custom_smooth,
-                            hovertemplate="Fett (Gemessene Spiro Werte): <b>%{customdata[0]} g/h Fett</b> (%{customdata[1]} kcal/h)<extra></extra>",
-                            yaxis="y",
-                        )
-                    )
-                    fig_stoff.add_trace(
-                        go.Scatter(
-                            x=_sp_v_unique,
-                            y=_sp_f_unique,
-                            mode="markers",
-                            marker=dict(symbol="circle", size=8, color="#2CB7C1", line=dict(width=1.5, color="#FFFFFF")),
-                            name="Fett Stufenwert (Gemessene Spiro Werte)",
-                            customdata=_sp_custom_pts,
-                            hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>Fett (Gemessene Spiro Werte): <b>%{customdata[2]} g/h</b> (%{customdata[3]} kcal/h)<extra></extra>",
-                            showlegend=False,
-                            yaxis="y",
-                        )
-                    )
-
-                    # Kurve 5: Gemessener Kohlenhydratverbrauch aus Spiro (g/h) (Rechte Y-Achse)
-                    fig_stoff.add_trace(
-                        go.Scatter(
-                            x=_sp_v_smooth,
-                            y=_sp_k_smooth,
-                            mode="lines",
-                            line=dict(color="#CDB663", width=3, dash="dash"),
-                            name="KH: Gemessene Spiro Werte (g/h)",
-                            customdata=_sp_custom_smooth,
-                            hovertemplate="KH (Gemessene Spiro Werte): <b>%{customdata[2]} g/h KH</b> (%{customdata[3]} kcal/h)<extra></extra>",
-                            yaxis="y2",
-                        )
-                    )
-                    fig_stoff.add_trace(
-                        go.Scatter(
-                            x=_sp_v_unique,
-                            y=_sp_k_unique,
-                            mode="markers",
-                            marker=dict(symbol="circle", size=8, color="#CDB663", line=dict(width=1.5, color="#FFFFFF")),
-                            name="KH Stufenwert (Gemessene Spiro Werte)",
-                            customdata=_sp_custom_pts,
-                            hovertemplate="Stufe %{customdata[0]} min/km (%{customdata[1]} km/h)<br>KH (Gemessene Spiro Werte): <b>%{customdata[4]} g/h</b> (%{customdata[5]} kcal/h)<extra></extra>",
-                            showlegend=False,
-                            yaxis="y2",
-                        )
-                    )
 
             if float(v_vis_e[0]) <= v_fatmax_e <= float(v_vis_e[-1]):
                 _v_span_e = max(1.0, float(v_vis_e[-1]) - float(v_vis_e[0]))
@@ -8628,11 +9179,13 @@ if st.session_state.get("lauf_auswertung_gestartet", False):
                 ),
                 hovermode="x",
                 legend=dict(
-                    orientation="h",
-                    x=0.5,
-                    xanchor="center",
-                    y=1.08,
-                    bgcolor="rgba(255,255,255,0.85)",
+                    orientation="v",
+                    x=0.01,
+                    xanchor="left",
+                    y=0.99,
+                    yanchor="top",
+                    font=dict(size=10),
+                    bgcolor="rgba(255,255,255,0.8)",
                 ),
                 height=530,
                 margin=dict(l=55, r=55, t=55, b=50),
