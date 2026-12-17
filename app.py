@@ -210,6 +210,12 @@ div[data-baseweb="radio"] input:focus + div {
 section[data-testid="stSidebar"][aria-expanded="true"] {
     min-width: 260px;
 }
+/* Verhindert Scrollbar-Flackern ("Tanzen" von Logo und Spalten bei ~100vh Seitenhöhe) */
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+section.main {
+    scrollbar-gutter: stable;
+}
 /* HYCYS Typografie: Sora global in der App (ohne Material-Icons zu überschreiben) */
 html, body, .stApp, [class*="css"], .stMarkdown, .stText, .stButton button,
 input, textarea, select, label, p, h1, h2, h3, h4, h5, h6, th, td,
@@ -2986,7 +2992,7 @@ with col_logo:
     logo_path = None
     for candidate in logo_candidates:
         if os.path.exists(candidate):
-            st.image(candidate, width='stretch')
+            st.image(candidate, width=220)
             logo_path = candidate
             break
 
