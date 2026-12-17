@@ -3025,34 +3025,106 @@ for key, val in widget_keys_to_init.items():
     if key not in st.session_state:
         st.session_state[key] = val
 
-def update_base_data(name, height, weight, birthdate, test_date, gender=None):
-    if name:
+def _extract_spiro_base_data(df_excel):
+    """Extrahiert Stammdaten (Name, Größe, Gewicht, Geburtsdatum, Testdatum, Geschlecht) aus einer Spiro-Datei."""
+    name_val = None
+    if df_excel.shape[0] > 2 and df_excel.shape[1] > 1:
+        name_val = f"{df_excel.iloc[2, 1]} {df_excel.iloc[1, 1]}".strip() or None
+
+    h_val = None
+    try:
+        if df_excel.shape[0] > 5 and df_excel.shape[1] > 1:
+            h_val = int(float(df_excel.iloc[5, 1]))
+    except Exception:
+        pass
+
+    w_val = None
+    try:
+        if df_excel.shape[0] > 6 and df_excel.shape[1] > 1:
+            w_val = round(float(df_excel.iloc[6, 1]), 1)
+    except Exception:
+        pass
+
+    b_val = None
+    if df_excel.shape[0] > 7 and df_excel.shape[1] > 1:
+        raw_date = df_excel.iloc[7, 1]
+        if pd.notna(raw_date):
+            try:
+                date_str = str(int(float(raw_date))).zfill(8)
+                b_val = f"{date_str[:2]}.{date_str[2:4]}.{date_str[4:]}"
+            except Exception:
+                pass
+
+    t_val = None
+    if df_excel.shape[0] > 0 and df_excel.shape[1] > 4:
+        raw_test_date = df_excel.iloc[0, 4]
+        if pd.notna(raw_test_date):
+            try:
+                t_date_str = str(int(float(raw_test_date))).zfill(8)
+                t_val = f"{t_date_str[:2]}.{t_date_str[2:4]}.{t_date_str[4:]}"
+            except Exception:
+                t_val = str(raw_test_date)
+
+    g_val = None
+    if df_excel.shape[0] > 3 and df_excel.shape[1] > 1:
+        raw_gender = df_excel.iloc[3, 1]
+        if pd.notna(raw_gender):
+            raw_gender_str = str(raw_gender).strip().lower()
+            if "w" in raw_gender_str or "fem" in raw_gender_str or "weib" in raw_gender_str:
+                g_val = "weiblich"
+            else:
+                g_val = "männlich"
+
+    return name_val, h_val, w_val, b_val, t_val, g_val
+
+
+def update_base_data(name, height, weight, birthdate, test_date, gender=None, source="spiro"):
+    """Aktualisiert Basisdaten mit fester Priorität: json > spiro_ramp > spiro > srm_fit."""
+    json_locked = st.session_state.get("diag_json_base_fields") or set()
+    has_spiro_ramp = bool(st.session_state.get("spiro_ramp_base_loaded"))
+    has_spiro = bool(st.session_state.get("spiro_base_loaded")) or has_spiro_ramp
+
+    if source != "json":
+        if source == "spiro" and has_spiro_ramp:
+            return
+        if source == "srm_fit" and has_spiro:
+            return
+    if source == "spiro_ramp":
+        st.session_state["spiro_ramp_base_loaded"] = True
+        st.session_state["spiro_base_loaded"] = True
+    elif source == "spiro":
+        st.session_state["spiro_base_loaded"] = True
+
+    def _can_set(field_name):
+        return source == "json" or (field_name not in json_locked)
+
+    if name and _can_set("name"):
         st.session_state.athlete_name = name
         st.session_state.name_lauft_key = name
         if st.session_state.get("sportart") == "Laufen":
             st.session_state.athlete_name_lauft_widget = name
-    if height is not None:
+    if height is not None and _can_set("height"):
         st.session_state.height = int(height)
         st.session_state.height_lauft_key = int(height)
         if st.session_state.get("sportart") == "Laufen":
             st.session_state.height_lauft_widget = int(height)
-    if weight is not None:
+    if weight is not None and _can_set("weight"):
         w_rounded = round(float(weight), 1)
         st.session_state.weight = w_rounded
         st.session_state.weight_lauft_key = w_rounded
         if st.session_state.get("sportart") == "Laufen":
             st.session_state.weight_lauft_widget = w_rounded
-    if birthdate:
+    if birthdate and _can_set("birthdate"):
         st.session_state.birthdate = birthdate
         st.session_state.birth_lauft_key = birthdate
         if st.session_state.get("sportart") == "Laufen":
             st.session_state.birthdate_lauft_widget = birthdate
-    if test_date:
+    if test_date and _can_set("test_date"):
         st.session_state.test_date = test_date
         st.session_state.test_lauft_key = test_date
         if st.session_state.get("sportart") == "Laufen":
             st.session_state.test_date_lauft_widget = test_date
-    if gender:
+    if gender and _can_set("gender"):
         st.session_state.gender = gender
         st.session_state.gender_lauft_key = gender
         if st.session_state.get("sportart") == "Laufen":
@@ -3080,12 +3152,45 @@ def import_diagnostic_json(data: dict):
 
     height_val = data.get("height_in_cm")
     weight_val = data.get("weight_in_kg")
+    raw_birth_j = cust.get("birthdate") or cust.get("date_of_birth") or data.get("birthdate")
+    birth_val = None
+    if raw_birth_j:
+        try:
+            birth_val = datetime.datetime.strptime(str(raw_birth_j)[:10], "%Y-%m-%d").strftime("%d.%m.%Y")
+        except Exception:
+            birth_val = str(raw_birth_j).strip()
+    raw_gender_j = cust.get("gender") or data.get("gender")
+    gender_val = None
+    if raw_gender_j:
+        _g_str = str(raw_gender_j).strip().lower()
+        if any(tok in _g_str for tok in ("w", "fem", "weib")):
+            gender_val = "weiblich"
+        elif any(tok in _g_str for tok in ("m", "male", "männ")):
+            gender_val = "männlich"
+
+    json_fields = set()
+    if full_name:
+        json_fields.add("name")
+    if height_val is not None:
+        json_fields.add("height")
+    if weight_val is not None:
+        json_fields.add("weight")
+    if formatted_date:
+        json_fields.add("test_date")
+    if birth_val:
+        json_fields.add("birthdate")
+    if gender_val:
+        json_fields.add("gender")
+    st.session_state["diag_json_base_fields"] = json_fields
+
     update_base_data(
         name=full_name or None,
         height=int(round(float(height_val))) if height_val is not None else None,
         weight=float(weight_val) if weight_val is not None else None,
-        birthdate=None,
+        birthdate=birth_val,
         test_date=formatted_date,
+        gender=gender_val,
+        source="json",
     )
 
     coach_name = str(st.session_state.get("logged_in_coach") or st.session_state.get("coach") or "").strip()
@@ -3266,7 +3371,8 @@ def _apply_gdrive_test_package(test_pkg: dict):
         "cached_rad_sprint_file", "cached_rad_spiro_file", "cached_rad_fit_file",
         "cached_lauf_spiro_file", "cached_lauf_ramp_file",
         "last_uploaded_sprint", "last_uploaded_rad_spiro", "last_uploaded_rad_fit",
-        "last_uploaded_file", "last_uploaded_ramp_file",
+        "last_uploaded_file", "last_uploaded_ramp_file", "last_uploaded_ramp_lauf",
+        "spiro_base_loaded", "spiro_ramp_base_loaded",
     ):
         if _ck in st.session_state:
             del st.session_state[_ck]
@@ -3527,8 +3633,14 @@ with _manual_upload_exp:
                 "active_diag_json_name",
                 "last_imported_diag_json_hash",
                 "diag_json_import_msg",
+                "diag_json_base_fields",
                 "gdrive_load_summary",
                 "lauftest_locked_from_json",
+                "last_uploaded_spiro",
+                "last_uploaded_file",
+                "last_uploaded_ramp_lauf",
+                "spiro_base_loaded",
+                "spiro_ramp_base_loaded",
             ):
                 st.session_state.pop(_jk, None)
             st.rerun()
@@ -3608,6 +3720,8 @@ elif sportart == "Radsport":
             if _c_del.button("🗑️", key="btn_del_rad_spiro", help="Aktive Spirodatei entfernen"):
                 st.session_state.pop("cached_rad_spiro_file", None)
                 st.session_state.pop("last_uploaded_rad_spiro", None)
+                st.session_state.pop("last_uploaded_spiro", None)
+                st.session_state.pop("spiro_base_loaded", None)
                 st.rerun()
 
         uploaded_fit_raw = st.file_uploader(
@@ -3669,13 +3783,13 @@ elif sportart == "Radsport":
                         _srm_ath = _hdr.get("athlete_name", "").strip()
                         _srm_dt = _hdr["record_date"].strftime("%d.%m.%Y") if _hdr.get("record_date") else None
                         if _srm_ath or _srm_dt:
-                            update_base_data(_srm_ath or None, None, None, None, _srm_dt)
+                            update_base_data(_srm_ath or None, None, None, None, _srm_dt, source="srm_fit")
                     else:  # .fit
                         _records, _ath, _date = _conv.parse_fit_file(tmp_raw_path, trim_zeros=True)
                         _rec_int_label = "1s (FIT)"
                         _src_name = uploaded_sprint.name
                         if _ath or _date:
-                            update_base_data(_ath or None, None, None, None, _date or None)
+                            update_base_data(_ath or None, None, None, None, _date or None, source="srm_fit")
                     
                     if _records:
                         sprint_powers = [float(r.get("power_w", r.get("power", 0))) for r in _records]
@@ -3737,38 +3851,10 @@ elif sportart == "Radsport":
     if uploaded_spiro is not None and uploaded_spiro.name != st.session_state.get("last_uploaded_spiro"):
         st.session_state.last_uploaded_spiro = uploaded_spiro.name
         try:
-            df_spiro_excel = pd.read_excel(uploaded_spiro, header=None)
-            lastname = df_spiro_excel.iloc[1, 1] if df_spiro_excel.shape[0] > 1 and df_spiro_excel.shape[1] > 1 else ""
-            firstname = df_spiro_excel.iloc[2, 1] if df_spiro_excel.shape[0] > 2 and df_spiro_excel.shape[1] > 1 else ""
-            name_val = f"{firstname} {lastname}".strip()
-            
-            h_val = None
-            if df_spiro_excel.shape[0] > 5 and df_spiro_excel.shape[1] > 1:
-                try: h_val = int(float(df_spiro_excel.iloc[5, 1]))
-                except: pass
-            
-            w_val = None
-            if df_spiro_excel.shape[0] > 6 and df_spiro_excel.shape[1] > 1:
-                try: w_val = round(float(df_spiro_excel.iloc[6, 1]), 1)
-                except: pass
-                
-            b_val = None
-            if df_spiro_excel.shape[0] > 7 and df_spiro_excel.shape[1] > 1:
-                try:
-                    raw_birth = df_spiro_excel.iloc[7, 1]
-                    birth_str = str(int(float(raw_birth))).zfill(8)
-                    b_val = f"{birth_str[:2]}.{birth_str[2:4]}.{birth_str[4:]}"
-                except: pass
-                
-            t_val = None
-            if df_spiro_excel.shape[0] > 0 and df_spiro_excel.shape[1] > 4:
-                try:
-                    raw_test = df_spiro_excel.iloc[0, 4]
-                    test_str = str(int(float(raw_test))).zfill(8)
-                    t_val = f"{test_str[:2]}.{test_str[2:4]}.{test_str[4:]}"
-                except: pass
-                
-            update_base_data(name_val, h_val, w_val, b_val, t_val)
+            uploaded_spiro.seek(0)
+            df_spiro_excel = pd.read_csv(uploaded_spiro, header=None, low_memory=False) if uploaded_spiro.name.endswith('.csv') else pd.read_excel(uploaded_spiro, header=None)
+            uploaded_spiro.seek(0)
+            update_base_data(*_extract_spiro_base_data(df_spiro_excel), source="spiro")
                 
             times_sec = df_spiro_excel.iloc[3:, 9].apply(parse_time_to_seconds)
             vo2_col = pd.to_numeric(df_spiro_excel.iloc[3:, 13], errors='coerce')
@@ -5483,6 +5569,7 @@ with _manual_upload_exp:
         if _c_del.button("🗑️", key="btn_del_lauf_spiro", help="Aktive Spirodatei entfernen"):
             st.session_state.pop("cached_lauf_spiro_file", None)
             st.session_state.pop("last_uploaded_file", None)
+            st.session_state.pop("spiro_base_loaded", None)
             st.rerun()
 
     if "separate_ramp_checkbox" not in st.session_state and "saved_separate_ramp_lauf" in st.session_state:
@@ -5501,6 +5588,8 @@ with _manual_upload_exp:
             if _c_del.button("🗑️", key="btn_del_lauf_ramp", help="Aktive Rampendatei entfernen"):
                 st.session_state.pop("cached_lauf_ramp_file", None)
                 st.session_state.pop("last_uploaded_ramp_file", None)
+                st.session_state.pop("last_uploaded_ramp_lauf", None)
+                st.session_state.pop("spiro_ramp_base_loaded", None)
                 st.rerun()
 
 # 2. Testprotokoll (eingeklappt)
@@ -5663,59 +5752,6 @@ with st.sidebar.expander("Testprotokoll", expanded=False):
         ausbelastung = st.checkbox("Test bis zur Ausbelastung", value=True, key="ausbelastung_lauft_widget")
 
 
-def _extract_spiro_base_data(df_excel):
-    """Extrahiert Stammdaten (Name, Größe, Gewicht, Geburtsdatum, Testdatum, Geschlecht) aus einer Spiro-Datei."""
-    name_val = None
-    if df_excel.shape[0] > 2 and df_excel.shape[1] > 1:
-        name_val = f"{df_excel.iloc[2, 1]} {df_excel.iloc[1, 1]}"
-
-    h_val = None
-    try:
-        if df_excel.shape[0] > 5 and df_excel.shape[1] > 1:
-            h_val = int(float(df_excel.iloc[5, 1]))
-    except Exception:
-        pass
-
-    w_val = None
-    try:
-        if df_excel.shape[0] > 6 and df_excel.shape[1] > 1:
-            w_val = round(float(df_excel.iloc[6, 1]), 1)
-    except Exception:
-        pass
-
-    b_val = None
-    if df_excel.shape[0] > 7 and df_excel.shape[1] > 1:
-        raw_date = df_excel.iloc[7, 1]
-        if pd.notna(raw_date):
-            try:
-                date_str = str(int(float(raw_date))).zfill(8)
-                b_val = f"{date_str[:2]}.{date_str[2:4]}.{date_str[4:]}"
-            except Exception:
-                pass
-
-    t_val = None
-    if df_excel.shape[0] > 0 and df_excel.shape[1] > 4:
-        raw_test_date = df_excel.iloc[0, 4]
-        if pd.notna(raw_test_date):
-            try:
-                t_date_str = str(int(float(raw_test_date))).zfill(8)
-                t_val = f"{t_date_str[:2]}.{t_date_str[2:4]}.{t_date_str[4:]}"
-            except Exception:
-                t_val = str(raw_test_date)
-
-    g_val = None
-    if df_excel.shape[0] > 3 and df_excel.shape[1] > 1:
-        raw_gender = df_excel.iloc[3, 1]
-        if pd.notna(raw_gender):
-            raw_gender_str = str(raw_gender).strip().lower()
-            if "w" in raw_gender_str or "fem" in raw_gender_str or "weib" in raw_gender_str:
-                g_val = "weiblich"
-            else:
-                g_val = "männlich"
-
-    return name_val, h_val, w_val, b_val, t_val, g_val
-
-
 if uploaded_file is not None and uploaded_file.name != st.session_state.last_uploaded_file:
     st.session_state.last_uploaded_file = uploaded_file.name
     try:
@@ -5725,7 +5761,7 @@ if uploaded_file is not None and uploaded_file.name != st.session_state.last_upl
 
         # Wenn Stufe und Rampe getrennt sind und bereits eine Rampendatei vorliegt, haben deren Basisdaten Vorrang
         if not (separate_ramp and uploaded_ramp is not None):
-            update_base_data(*_extract_spiro_base_data(df_excel))
+            update_base_data(*_extract_spiro_base_data(df_excel), source="spiro")
         
         # Parse and save spiro data to session state to prevent slow Excel reloading
         try:
@@ -5783,7 +5819,7 @@ if separate_ramp and uploaded_ramp is not None and uploaded_ramp.name != st.sess
         uploaded_ramp.seek(0)
         _df_ramp_meta = pd.read_csv(uploaded_ramp, header=None, low_memory=False) if uploaded_ramp.name.endswith('.csv') else pd.read_excel(uploaded_ramp, header=None)
         uploaded_ramp.seek(0)
-        update_base_data(*_extract_spiro_base_data(_df_ramp_meta))
+        update_base_data(*_extract_spiro_base_data(_df_ramp_meta), source="spiro_ramp")
         st.rerun()
     except Exception as e_ramp_meta:
         st.sidebar.error(f"Fehler beim Extrahieren der Stammdaten aus der Rampendatei: {e_ramp_meta}")
