@@ -1218,8 +1218,59 @@ def _detect_spiro_discipline_from_bytes(raw_bytes: bytes, filename: str) -> str:
     return "unknown"
 
 
+def _parse_spiro_filename_meta(filename: str, modified_time: str = ""):
+    """Extrahiert Athletenname, Nachname, Sportart ('Radsport'/'Laufen') und Datum aus einem Spiro-Dateinamen."""
+    import re as _re_fn
+    stem = os.path.splitext(str(filename or ""))[0]
+
+    # Datum aus Dateinamen (YYYYMMDD, YYYY-MM-DD, DD.MM.YYYY) oder modifiedTime
+    disp_d = "-"
+    m_iso = _re_fn.search(r"(?<!\d)(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)", stem)
+    m_de = _re_fn.search(r"(?<!\d)(0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.(20\d{2})(?!\d)", stem)
+    if m_iso:
+        disp_d = f"{m_iso.group(3)}.{m_iso.group(2)}.{m_iso.group(1)}"
+    elif m_de:
+        disp_d = f"{m_de.group(1)}.{m_de.group(2)}.{m_de.group(3)}"
+    elif modified_time:
+        try:
+            disp_d = datetime.datetime.strptime(str(modified_time)[:10], "%Y-%m-%d").strftime("%d.%m.%Y")
+        except Exception:
+            pass
+
+    # Sportart aus Dateinamen-Tokens erkennen
+    norm_tokens = [t for t in _re_fn.split(r"[^a-z0-9äöüß]+", _normalize_name_token(stem)) if t]
+    rad_kws = {"rad", "radsport", "bike", "cycling", "ergo"}
+    lauf_kws = {"lauf", "laufen", "run", "running", "treadmill", "laufband"}
+    if any(t in rad_kws for t in norm_tokens):
+        sport_lbl = "Radsport"
+    elif any(t in lauf_kws for t in norm_tokens):
+        sport_lbl = "Laufen"
+    else:
+        sport_lbl = "Laufen"
+
+    # Name bereinigen: Klammerausdrücke, Datums-/Zeitstempel und bekannte Schlüsselwörter entfernen
+    cleaned = _re_fn.sub(r"\([^)]*\)", " ", stem)
+    cleaned = _re_fn.sub(r"\b\d{6,14}\b", " ", cleaned)
+    cleaned = _re_fn.sub(r"\b\d{2,4}[-_.]\d{2}[-_.]\d{2,4}\b", " ", cleaned)
+    cleaned = _re_fn.sub(r"[_-]+", " ", cleaned)
+    stop_words = {
+        "rad", "radsport", "bike", "cycling", "ergo",
+        "lauf", "laufen", "run", "running", "treadmill", "laufband",
+        "rampe", "ramp", "stufe", "stufen", "stufentest", "vo2max", "vo2",
+        "cpet", "mischkammer", "spiro", "spiroergometrie", "test", "diagnostik",
+        "10s", "30s", "breath", "by", "bxb",
+    }
+    name_parts = [
+        p for p in cleaned.split()
+        if p.lower() not in stop_words and not p.isdigit() and len(p) >= 2
+    ]
+    full_name = " ".join(name_parts).strip() or stem
+    surname = name_parts[-1] if name_parts else full_name
+    return full_name, surname, sport_lbl, disp_d
+
+
 def _scan_gdrive_inbox_for_coach(coach_name: str):
-    """Listet alle Diagnostik-Tests (.json + zugehörige Rohdateien) aus dem Standort-Ordner des Coaches."""
+    """Listet alle Diagnostik-Tests (.json + zugehörige Rohdateien, sowie Spirodateien ohne JSON) aus dem Standort-Ordner des Coaches."""
     loc = COACH_LOCATION_MAP.get(str(coach_name or "").strip())
     if not loc:
         return None, [], f"Diesem Coach-Account ({coach_name}) ist kein Standort-Ordner (Hamburg/Köln/München) zugeordnet."
@@ -1253,6 +1304,8 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
     other_files = [f for f in all_files if not f["name"].lower().endswith(".json")]
 
     tests = []
+    matched_other_ids = set()
+    covered_sport_names = set()
     for jf in json_files:
         try:
             raw_j = _download_gdrive_file_bytes(service, jf["id"])
@@ -1273,6 +1326,8 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
             diag_names = ", ".join(str(d.get("name") or d.get("number") or "") for d in booked if isinstance(d, dict))
             diag_upper = diag_names.upper()
             matched = [f for f in other_files if last_n and _match_surname_in_filename(last_n, f["name"])]
+            for _mf in matched:
+                matched_other_ids.add(_mf["id"])
             has_rad_diag = any(k in diag_upper for k in ("CYCL", "RAD", "BIKE"))
             has_run_diag = any(k in diag_upper for k in ("RUN", "LAUF"))
             has_rad_files = any(
@@ -1298,6 +1353,7 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
                 sport_list = ("Laufen",)
 
             for sp_lbl in sport_list:
+                covered_sport_names.add((sp_lbl, _normalize_name_token(last_n or full_n)))
                 tests.append({
                     "label": f"{sp_lbl} – {full_n} ({disp_d})",
                     "forced_sportart": sp_lbl,
@@ -1310,6 +1366,54 @@ def _scan_gdrive_inbox_for_coach(coach_name: str):
                 })
         except Exception:
             continue
+
+    # Spirodateien ohne zugehörige JSON-Datei ebenfalls als Diagnostik-Paket bereitstellen
+    spiro_groups = {}
+    for mf in other_files:
+        if mf["id"] in matched_other_ids:
+            continue
+        ext_mf = os.path.splitext(mf["name"])[1].lower()
+        is_gsheet_mf = (mf.get("mimeType") == "application/vnd.google-apps.spreadsheet")
+        if ext_mf not in (".xlsx", ".xls", ".csv") and not is_gsheet_mf:
+            continue
+        full_n, last_n, sp_lbl, disp_d = _parse_spiro_filename_meta(mf["name"], mf.get("modifiedTime", ""))
+        if (sp_lbl, _normalize_name_token(last_n or full_n)) in covered_sport_names:
+            continue
+        grp_key = (sp_lbl, _normalize_name_token(last_n or full_n))
+        if grp_key not in spiro_groups:
+            spiro_groups[grp_key] = {
+                "full_name": full_n,
+                "surname": last_n,
+                "sport_lbl": sp_lbl,
+                "disp_d": disp_d,
+                "files": [],
+            }
+        spiro_groups[grp_key]["files"].append(mf)
+
+    for grp in spiro_groups.values():
+        last_n = grp["surname"]
+        full_n = grp["full_name"]
+        sp_lbl = grp["sport_lbl"]
+        disp_d = grp["disp_d"]
+        grp_files = list(grp["files"])
+        grp_ids = {f["id"] for f in grp_files}
+        for mf in other_files:
+            if mf["id"] in grp_ids:
+                continue
+            ext_mf = os.path.splitext(mf["name"])[1].lower()
+            if ext_mf in (".srm", ".fit") and last_n and _match_surname_in_filename(last_n, mf["name"]):
+                grp_files.append(mf)
+                grp_ids.add(mf["id"])
+        tests.append({
+            "label": f"{sp_lbl} – {full_n} ({disp_d}) (ohne JSON)",
+            "forced_sportart": sp_lbl,
+            "folder_id": folder_id,
+            "json_file": None,
+            "json_data": None,
+            "surname": last_n,
+            "full_name": full_n,
+            "matched_files": grp_files,
+        })
 
     # Doppelte Einträge (gleiche Sportart + Athlet + Datum, z. B. 2 JSONs) deduplizieren (neueste zuerst behalten)
     dedup_tests = []
@@ -3361,10 +3465,27 @@ def _apply_gdrive_test_package(test_pkg: dict):
             self.name = name
             self.size = len(data)
 
-    jdata = test_pkg.get("json_data") or {}
-    ok_j, msg_j = import_diagnostic_json(jdata)
-    if not ok_j:
-        return False, msg_j
+    jdata = test_pkg.get("json_data")
+    has_json = isinstance(jdata, dict) and bool(jdata)
+    if has_json:
+        ok_j, msg_j = import_diagnostic_json(jdata)
+        if not ok_j:
+            return False, msg_j
+    else:
+        jdata = {}
+        for _jk in (
+            "active_diag_json_name",
+            "last_imported_diag_json_hash",
+            "diag_json_import_msg",
+            "diag_json_base_fields",
+            "lauftest_locked_from_json",
+        ):
+            st.session_state.pop(_jk, None)
+        _coach_cur = str(st.session_state.get("logged_in_coach") or st.session_state.get("coach") or "").strip()
+        if _coach_cur:
+            st.session_state.coach = _coach_cur
+            st.session_state.coach_lauft_key = _coach_cur
+            st.session_state.coach_lauft_widget = _coach_cur
 
     # Vorhandene Datei-Caches leeren, damit keine Reste eines früheren Tests bleiben
     for _ck in (
@@ -3411,8 +3532,11 @@ def _apply_gdrive_test_package(test_pkg: dict):
             pass
 
     json_fname = (test_pkg.get("json_file") or {}).get("name")
-    st.session_state["active_diag_json_name"] = json_fname or "JSON"
-    loaded_labels = [f"JSON: {json_fname}" if json_fname else "JSON"]
+    if has_json:
+        st.session_state["active_diag_json_name"] = json_fname or "JSON"
+        loaded_labels = [f"JSON: {json_fname}" if json_fname else "JSON"]
+    else:
+        loaded_labels = []
     spiro_candidates = []
     for mf in matched_files_live:
         fname = mf["name"]
@@ -3556,7 +3680,7 @@ if _coach_loc_drive:
                         except Exception as _e_sa:
                             st.error(f"Ungültige JSON-Datei: {_e_sa}")
             elif not _tests_cached:
-                st.info("Keine `.json`-Diagnostikdateien im Standort-Ordner gefunden.")
+                st.info("Keine Diagnostikdateien (.json oder Spiro) im Standort-Ordner gefunden.")
             else:
                 if sportart in ("Laufen", "Radsport"):
                     _filtered_tests = [t for t in _tests_cached if t.get("forced_sportart") == sportart]
