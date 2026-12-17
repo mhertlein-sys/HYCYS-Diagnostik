@@ -1063,13 +1063,24 @@ def create_pdf_rad(athlete_name, birthdate, test_date, test_type, weight, body_f
     draw_text(58.7, 565.4, "% der max. Kraft",        size=7.6, font_style='B', color=c_black)
     draw_text(176.3, 565.9, f_pct_str,                 size=7.6, color=c_black)
 
-    # Sprint Power vs Time chart
+    # Sprint Power vs Time chart (Werte unter 100 W ausblenden)
     fig, ax = plt.subplots(figsize=(4.4444, 2.5), dpi=300)
-    ax.plot(sprint_times, sprint_powers, color='#636362', linewidth=1.3)
+    _sp_pairs = [
+        (float(t), float(p)) for t, p in zip(sprint_times, sprint_powers)
+        if p is not None and float(p) >= 100.0
+    ]
+    if _sp_pairs:
+        _plot_t, _plot_p = zip(*_sp_pairs)
+    else:
+        _plot_t, _plot_p = sprint_times, sprint_powers
+    ax.plot(_plot_t, _plot_p, color='#636362', linewidth=1.3)
     try:
         if t_alak > 0 and t_bel > t_alak:
-            ax.axvspan(0.0,    t_alak, color=(0.0, 0.631, 0.878), alpha=0.18)
-            ax.axvspan(t_alak, t_bel,  color=(0.804, 0.714, 0.388), alpha=0.18)
+            _t_start = float(_plot_t[0]) if _plot_t else 0.0
+            if t_alak > _t_start:
+                ax.axvspan(_t_start, t_alak, color=(0.0, 0.631, 0.878), alpha=0.18)
+            if t_bel > max(_t_start, t_alak):
+                ax.axvspan(max(_t_start, t_alak), t_bel, color=(0.804, 0.714, 0.388), alpha=0.18)
     except Exception:
         pass
 
